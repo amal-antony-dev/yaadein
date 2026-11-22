@@ -1,0 +1,79 @@
+# Yaadein capability list, draft v0 (2026-11-22)
+#
+# What a gift can realistically contain, per device target. Stack: React Three Fiber + drei, GSAP, Lottie, Howler.
+#   green  = achievable with known building blocks
+#   yellow = achievable with custom work (custom model/shader, simplification on phone)
+#   red    = not possible / not allowed (concepts must offer an alternative that keeps the emotional core)
+#
+# EVERY entry is `verified: false`: written from known libraries and assets, not tested on our devices yet.
+# Layer 1 (the user's own hand-made gift) and layer 3 (probe scenes on a real phone + laptop) will replace these
+# guesses with evidence: fps, load size, date, device.
+#
+# Fields: what (plain words, for the concept model) / phone / desktop / source / note
+
+environments:
+  night_sky:        {what: "starry night sky, moon, shooting stars", phone: green, desktop: green, source: "drei Stars/Sky", verified: false}
+  sunset_sky:       {what: "sunset or dawn sky with clouds, changing colours over time", phone: green, desktop: green, source: "drei Sky/Cloud", verified: false}
+  ocean_beach:      {what: "sea with waves, beach, horizon", phone: yellow, desktop: green, source: "three Water / custom shader", note: "realistic water is heavy on phones; stylised water is green", verified: false}
+  cliff_viewpoint:  {what: "cliff edge or hilltop looking out over sea or valley", phone: green, desktop: green, source: "low-poly terrain + sky", verified: false}
+  room_interior:    {what: "cozy room, balcony, kitchen: a small enclosed space with furniture", phone: green, desktop: green, source: "Kenney/Quaternius furniture packs", verified: false}
+  garden_park:      {what: "garden or park with trees, grass, flowers, bench", phone: green, desktop: green, source: "Quaternius nature pack", note: "dense grass/foliage yellow on phone", verified: false}
+  forest:           {what: "forest with many trees, fog, fireflies", phone: yellow, desktop: green, source: "instanced trees", note: "keep tree count low on phone", verified: false}
+  city_street:      {what: "stylised street or town at night with lights", phone: yellow, desktop: green, source: "low-poly city kits", verified: false}
+  abstract_space:   {what: "dreamy abstract void: floating shapes, gradients, glowing paths", phone: green, desktop: green, source: "custom, simple geometry", verified: false}
+  train_interior:   {what: "inside a train carriage with windows and seats", phone: yellow, desktop: yellow, source: "custom model needed", note: "no good free model known; build simple low-poly", verified: false}
+  rain_weather:     {what: "rain, drizzle, monsoon mood, wet window", phone: green, desktop: green, source: "particles + simple shader", verified: false}
+
+objects:
+  everyday_props:   {what: "cups, books, lamps, flowers, gifts, letters, radio: common small objects", phone: green, desktop: green, source: "Kenney/Quaternius/Poly Pizza CC0", verified: false}
+  vehicles:         {what: "car, bus, train, boat, bicycle (stylised)", phone: green, desktop: green, source: "Kenney vehicle packs", note: "specific Indian vehicles (KSRTC bus, auto) need custom work: yellow", verified: false}
+  indian_specifics: {what: "Indian-specific objects: jasmine garland, filter coffee tumbler, auto-rickshaw, kolam, temple lamp", phone: yellow, desktop: yellow, source: "custom low-poly", note: "few free models exist; a good seed-library target", verified: false}
+  envelope_letter:  {what: "an envelope or letter that opens to reveal text", phone: green, desktop: green, source: "simple geometry + GSAP", verified: false}
+  photo_frames:     {what: "the sender's photos in frames, polaroids, a gallery wall, floating pictures", phone: green, desktop: green, source: "drei Image", note: "needs the sender's photos; must work without them", verified: false}
+  stylised_people:  {what: "simple faceless or silhouette figures standing in for the couple", phone: yellow, desktop: yellow, source: "Quaternius characters / silhouettes", note: "silhouettes are fine; likeness is not", verified: false}
+
+effects:
+  particles:        {what: "floating particles: petals, sparkles, dust, snow, confetti, fireflies", phone: green, desktop: green, source: "drei Sparkles / instanced points", note: "keep counts low on phone", verified: false}
+  glow_bloom:       {what: "soft glow and bloom on lights and objects", phone: yellow, desktop: green, source: "postprocessing Bloom", note: "post effects cost a lot on phones; fake glow with sprites", verified: false}
+  growth_reveal:    {what: "something that grows or assembles: a tree, a flower, a constellation drawing itself", phone: green, desktop: green, source: "GSAP + geometry", verified: false}
+  lantern_release:  {what: "lanterns or balloons floating up into the sky", phone: green, desktop: green, source: "instanced meshes + GSAP", verified: false}
+  fireworks:        {what: "fireworks bursting in the sky", phone: green, desktop: green, source: "particles", verified: false}
+  day_night_cycle:  {what: "time passing: light changing from morning to night", phone: green, desktop: green, source: "animated lights + sky", verified: false}
+  depth_of_field:   {what: "cinematic blur, film grain, colour grading", phone: red, desktop: green, source: "postprocessing", note: "too heavy for mid-range phones; on phone use none", verified: false}
+  realistic_lighting: {what: "photorealistic lighting, reflections, shadows everywhere", phone: red, desktop: yellow, source: "PBR + HDRI", note: "stylised lighting is green on both", verified: false}
+
+text:
+  latin_text_3d:    {what: "names, short messages as text in the 3D scene (English / Latin script)", phone: green, desktop: green, source: "drei Text", verified: false}
+  indian_script_overlay: {what: "Malayalam/Hindi/Tamil etc. text shown over the scene (HTML overlay, browser-shaped)", phone: green, desktop: green, source: "HTML overlay", note: "Indian scripts must be rendered by the browser, not WebGL text", verified: false}
+  indian_script_in_3d: {what: "Indian-script text placed inside the 3D world itself", phone: yellow, desktop: yellow, source: "browser-rendered texture", note: "WebGL text libraries can mis-shape these scripts; verify early (M0)", verified: false}
+  handwritten_reveal: {what: "text that writes itself as if handwritten, typewriter effect", phone: green, desktop: green, source: "GSAP / Lottie", verified: false}
+  long_letter:      {what: "a full letter or long message to read", phone: green, desktop: green, source: "HTML overlay", verified: false}
+
+media:
+  background_music: {what: "background music matching the mood (royalty-free)", phone: green, desktop: green, source: "Howler + licensed library", verified: false}
+  copyrighted_song: {what: "a specific film song or commercial track", phone: red, desktop: red, source: "-", note: "copyright: cannot embed. Alternatives: name the song in text, a 'play it on YouTube/Spotify' link, or a similar-mood royalty-free track", verified: false}
+  voice_note:       {what: "the sender's own recorded voice message", phone: green, desktop: green, source: "Howler", verified: false}
+  short_video_clip: {what: "a short clip (under ~15s) from the sender", phone: yellow, desktop: green, source: "video texture", note: "size/autoplay limits on phones", verified: false}
+  long_video:       {what: "long videos or a full slideshow film", phone: red, desktop: red, source: "-", note: "not the medium; link out instead", verified: false}
+  lottie_animation: {what: "2D animated illustrations (hearts, doodles, characters)", phone: green, desktop: green, source: "Lottie", verified: false}
+
+interactions:
+  tap_to_reveal:    {what: "tap or click an object to open a memory, message or photo", phone: green, desktop: green, source: "R3F events", verified: false}
+  scroll_story:     {what: "scroll or swipe to move through the story", phone: green, desktop: green, source: "drei ScrollControls", verified: false}
+  guided_camera:    {what: "the camera travels along a path from scene to scene", phone: green, desktop: green, source: "GSAP + camera path", verified: false}
+  free_explore:     {what: "walk or look around freely in a space", phone: yellow, desktop: green, source: "OrbitControls / simple walk", note: "free movement is fiddly on touch; prefer guided", verified: false}
+  drag_hold:        {what: "drag, hold, or blow on mic to trigger something (blow out candles, hold to light a lamp)", phone: green, desktop: green, source: "pointer events; mic needs permission", note: "mic: always provide a tap fallback", verified: false}
+  mini_game:        {what: "a small playful game (catch falling hearts, find hidden items)", phone: yellow, desktop: yellow, source: "custom logic", verified: false}
+  device_tilt:      {what: "tilt the phone to look around", phone: yellow, desktop: red, source: "DeviceOrientation", note: "needs permission on iOS; desktop has no tilt", verified: false}
+
+styles:
+  low_poly:         {what: "clean low-poly geometric look", phone: green, desktop: green, verified: false}
+  toon_cel:         {what: "cartoon / cel-shaded look with outlines", phone: green, desktop: green, source: "toon material", verified: false}
+  watercolour_paper: {what: "painterly, paper or watercolour look", phone: yellow, desktop: yellow, source: "custom shader/textures", verified: false}
+  dreamy_pastel:    {what: "soft pastel gradients, gentle fog, glow", phone: green, desktop: green, verified: false}
+  photoreal:        {what: "photorealistic look", phone: red, desktop: yellow, note: "heavy and uncanny; stylised is better for gifts", verified: false}
+
+never_allowed:      # red everywhere, safety and rights
+  real_person_likeness: {what: "realistic 3D faces or bodies of real people (including deepfake-like likeness of the recipient)", phone: red, desktop: red, note: "use photos in frames or silhouettes instead"}
+  copyrighted_characters: {what: "film/cartoon characters, brand logos, celebrity likeness", phone: red, desktop: red, note: "use original characters or a generic version of the feeling"}
+  copied_reference:  {what: "copying a reference image or another site exactly", phone: red, desktop: red, note: "references are inspiration only"}

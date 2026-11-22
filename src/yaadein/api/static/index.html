@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yaadein</title>
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #2a2420; --muted: #8a7f76; --line: #e8e1d8;
+    --accent: #c2410c; --accent-ink: #ffffff; --me: #fde9dc; --bot: #ffffff;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1714; --card: #26211d; --ink: #f1ebe4; --muted: #a39789; --line: #3a332d;
+            --accent: #fb923c; --accent-ink: #1b1714; --me: #4a2c1c; --bot: #26211d; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans Malayalam", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(120px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 22px; margin: 8px 0 16px; letter-spacing: .2px; }
+  h1 small { color: var(--muted); font-weight: 400; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 12px 0; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  input[type=text], textarea, select { width: 100%; font: inherit; color: inherit; background: var(--bg);
+         border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  textarea { resize: vertical; min-height: 44px; }
+  button { font: inherit; border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer;
+           background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; margin: 8px 0; white-space: pre-wrap; }
+  .bot { background: var(--bot); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .me  { background: var(--me); margin-left: auto; border-bottom-right-radius: 4px; }
+  .me.skip { color: var(--muted); font-style: italic; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+  .options button { background: var(--card); color: var(--ink); border: 1px solid var(--accent); }
+  .typing { color: var(--muted); font-size: 14px; margin: 8px 0; }
+  .composer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg); border-top: 1px solid var(--line);
+              padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .composer .row { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  .composer textarea { flex: 1; }
+  .composer .links { max-width: 640px; margin: 6px auto 0; display: flex; gap: 14px; font-size: 14px; }
+  .composer .links a { color: var(--muted); cursor: pointer; text-decoration: underline; }
+  .error { color: #b91c1c; font-size: 14px; margin: 8px 0; }
+  .photos { display: grid; gap: 12px; }
+  .photo { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: start; }
+  .photo img { width: 88px; height: 88px; object-fit: cover; border-radius: 10px; }
+  .photo .remove { padding: 4px 10px; font-size: 13px; margin-top: 6px; }
+  .done { text-align: center; padding: 28px 16px; }
+  .choice { display: block; text-align: left; width: 100%; border-radius: 12px; padding: 12px 14px; }
+  .choice small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; }
+  .cards { display: grid; gap: 12px; }
+  .idea { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .idea h3 { margin: 0 0 4px; font-size: 18px; }
+  .idea .meta { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .idea ol { padding-left: 20px; margin: 8px 0; }
+  .idea li { margin: 6px 0; }
+  .idea .lines { color: var(--muted); font-style: italic; font-size: 14px; }
+  .idea .sig { color: var(--accent); font-weight: 600; }
+  .versions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; font-size: 13px; }
+  .versions button { padding: 4px 10px; font-size: 13px; }
+  .versions button.current { background: var(--accent); color: var(--accent-ink); }
+  .tweakrow { display: flex; gap: 8px; align-items: flex-end; margin: 8px 0; }
+  .tweakrow textarea { flex: 1; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Yaadein <small>a gift made of memories</small></h1>
+
+  <section id="start" class="card" hidden>
+    <p>Answer a few questions about someone special. We'll turn your memories into a little interactive world for them.</p>
+    <button id="startBtn">Start</button>
+  </section>
+
+  <form id="basics" class="card" hidden>
+    <label for="b_sender">Your name (or what they call you)</label>
+    <input type="text" id="b_sender" required>
+    <label for="b_recipient">Who is this gift for? Their name</label>
+    <input type="text" id="b_recipient" required>
+    <label for="b_nick">What do you call them?</label>
+    <input type="text" id="b_nick" placeholder="same as their name" >
+    <label for="b_rel">Who are they to you?</label>
+    <input type="text" id="b_rel" list="rels" required>
+    <datalist id="rels"><option>Partner</option><option>Mother</option><option>Father</option><option>Best friend</option><option>Sibling</option></datalist>
+    <label for="b_occ">The occasion</label>
+    <input type="text" id="b_occ" list="occs" required>
+    <datalist id="occs"><option>Birthday</option><option>Anniversary</option><option>Just because</option><option>Apology</option><option>Congratulations</option></datalist>
+    <label for="b_lang">Chat language</label>
+    <select id="b_lang">
+      <option>English</option><option>Malayalam / Manglish</option><option>Hindi / Hinglish</option><option>Tamil / Tanglish</option>
+    </select>
+    <p><button type="submit">Continue</button></p>
+  </form>
+
+  <div id="chat"></div>
+  <div id="typing" class="typing" hidden>…</div>
+  <div id="error" class="error" hidden></div>
+
+  <section id="photoStep" class="card" hidden>
+    <p id="photoText"></p>
+    <div class="photos" id="photoList"></div>
+    <p>
+      <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      <button class="ghost" id="addPhotos">Add photos</button>
+      <span id="photoCount" class="typing"></span>
+    </p>
+    <button id="photosDone">Continue</button>
+  </section>
+
+  <section id="ideas" hidden>
+    <p id="ideaStatus" class="typing"></p>
+    <div id="cards" class="cards"></div>
+    <p id="moreBox" hidden><button class="ghost" id="moreIdeas">Show me different ideas</button></p>
+    <div id="chosen" hidden>
+      <div id="chosenCard"></div>
+      <div id="versions" class="versions"></div>
+      <div class="options" id="tweaks"></div>
+      <div class="tweakrow">
+        <textarea id="tweakText" rows="1" placeholder="Or tell us what to change…"></textarea>
+        <button id="tweakSend">Change</button>
+      </div>
+      <p><button id="acceptBtn">Accept this idea</button></p>
+    </div>
+    <section id="accepted" class="card done" hidden><p id="acceptedText"></p></section>
+  </section>
+</main>
+
+<div class="composer" id="composer" hidden>
+  <div class="row">
+    <textarea id="answer" rows="1" placeholder="Type your answer…"></textarea>
+    <button id="send">Send</button>
+  </div>
+  <div class="links"><a id="skip">Skip this question</a><a id="enough">That's enough, continue</a></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let giftId = params.get("gift");
+let pending = null;      // the prompt waiting for an answer
+let memories = [];       // told memories, for linking photos
+let photos = new Map();  // id -> photo
+let source = null;
+
+function bubble(text, who, extra = "") {
+  const el = document.createElement("div");
+  el.className = `msg ${who} ${extra}`;
+  el.textContent = text;
+  $("chat").appendChild(el);
+  el.scrollIntoView({ behavior: "smooth", block: "end" });
+  return el;
+}
+
+function showError(message) { $("error").textContent = message; $("error").hidden = !message; }
+function busy(on) {
+  $("typing").hidden = !on;
+  for (const b of document.querySelectorAll("button, textarea")) b.disabled = on;
+}
+
+async function api(path, options = {}) {
+  const r = await fetch(`/gifts/${giftId}${path}`, { credentials: "same-origin", ...options });
+  if (!r.ok) {
+    let detail = "Something went wrong. Please try again.";
+    try { detail = (await r.json()).detail || detail; } catch {}
+    throw new Error(typeof detail === "string" ? detail : "Please check your answer.");
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+async function send(type, payload = {}) {
+  showError("");
+  busy(true);
+  try {
+    await api("/actions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idempotency_key: crypto.randomUUID(), action: { type, ...payload } }) });
+    return true;   // the reply arrives over the event stream
+  } catch (e) {
+    showError(e.message);
+    return false;
+  } finally {
+    busy(false);
+  }
+}
+
+// ---------- prompts ----------
+
+function showPrompt(p) {
+  if (pending) pending.box?.remove();
+  p.id = p.id || p.prompt_id;   // snapshot uses "id", the event uses "prompt_id"
+  pending = p;
+  bubble(p.text, "bot");
+  if (p.options.length) {
+    const box = document.createElement("div");
+    box.className = "options";
+    p.box = box;
+    p.options.forEach((opt, i) => {
+      const b = document.createElement("button");
+      const help = p.choices?.[i]?.help;
+      if (help) { b.className = "choice"; b.innerHTML = `${escapeHtml(opt)}<small>${escapeHtml(help)}</small>`; }
+      else b.textContent = opt;
+      b.onclick = () => answer(opt, true);
+      box.appendChild(b);
+    });
+    $("chat").appendChild(box);
+  }
+  $("composer").hidden = ["checkpoint", "target", "vibe"].includes(p.kind);
+  $("skip").hidden = p.kind !== "question";
+  $("enough").hidden = p.kind !== "question";
+  $("answer").value = "";
+  if ($("composer").hidden === false) $("answer").focus({ preventScroll: true });
+}
+
+// The sender's bubble goes in BEFORE sending: the next question can arrive over the stream before the POST returns.
+async function reply(p, text, type, payload, extra = "") {
+  p.box?.remove();
+  const mine = bubble(text, "me", extra);
+  if (pending === p) $("composer").hidden = true;
+  const ok = await send(type, payload);
+  if (!ok) {   // put things back so the sender can try again
+    mine.remove();
+    if (p.box) $("chat").appendChild(p.box);
+    if (pending === p && !["checkpoint", "target", "vibe"].includes(p.kind)) $("composer").hidden = false;
+  }
+  return ok;
+}
+
+async function answer(text, tapped) {
+  if (!pending || !text.trim()) return;
+  const p = pending;
+  const value = p.choices?.[p.options.indexOf(text)]?.value;
+  if (p.kind === "checkpoint") {
+    await reply(p, text, "checkpoint", { prompt_id: p.id, choice: text === p.options[0] ? "more" : "ideas" });
+  } else if (p.kind === "target") {
+    await reply(p, text, "target", { prompt_id: p.id, choice: value });
+  } else if (p.kind === "vibe") {
+    await reply(p, text, "vibe", { prompt_id: p.id, mood: value });
+  } else {
+    await reply(p, text, p.kind === "avoid" ? "avoid" : "answer", { prompt_id: p.id, text, tapped });
+  }
+}
+
+// ---------- photos ----------
+
+function showPhotoStep(prompt) {
+  memories = prompt.memories;
+  $("photoText").textContent = prompt.text;
+  $("photoStep").hidden = false;
+  $("composer").hidden = true;
+  renderPhotos();
+}
+
+function renderPhotos() {
+  const list = $("photoList");
+  list.innerHTML = "";
+  for (const p of photos.values()) {
+    const row = document.createElement("div");
+    row.className = "photo";
+    const img = document.createElement("img");
+    img.src = p.thumb_url; img.alt = p.caption || "photo";
+    const right = document.createElement("div");
+    const select = document.createElement("select");
+    select.innerHTML = `<option value="">Which memory is this?</option>` +
+      memories.map(m => `<option value="${m.seq}">${escapeHtml(m.label)}</option>`).join("") +
+      `<option value="other">Something else</option>`;
+    select.value = p.linked_answer_seq ?? "";
+    const caption = document.createElement("input");
+    caption.type = "text"; caption.placeholder = "Say a few words about this photo"; caption.value = p.caption || "";
+    const save = () => {
+      const seq = select.value && select.value !== "other" ? Number(select.value) : null;
+      if (seq === null && !caption.value.trim()) return;
+      send("caption", { photo_id: p.id, text: caption.value.trim(), linked_answer_seq: seq });
+    };
+    select.onchange = save; caption.onchange = save;
+    const remove = document.createElement("button");
+    remove.className = "ghost remove"; remove.textContent = "Remove";
+    remove.onclick = () => api(`/uploads/${p.id}`, { method: "DELETE" }).catch(e => showError(e.message));
+    right.append(select, caption, remove);
+    row.append(img, right);
+    list.appendChild(row);
+  }
+  $("photoCount").textContent = `${photos.size} / 15`;
+  $("addPhotos").disabled = photos.size >= 15;
+}
+
+$("addPhotos").onclick = () => $("photoInput").click();
+$("photoInput").onchange = async (e) => {
+  for (const file of e.target.files) {
+    if (photos.size >= 15) break;
+    const form = new FormData();
+    form.append("file", file);
+    try { await api("/uploads", { method: "POST", body: form }); }
+    catch (err) { showError(`${file.name}: ${err.message}`); }
+  }
+  e.target.value = "";
+};
+$("photosDone").onclick = async () => { if (await send("photos_done")) $("photoStep").hidden = true; };
+
+// ---------- ideas ----------
+
+let chosen = null;     // the version being refined
+let versions = [];     // all versions of the chosen idea
+let tweakChips = [];
+
+function ideaCard(c) {
+  const k = c.concept, f = c.feasibility;
+  const el = document.createElement("div");
+  el.className = "idea";
+  el.innerHTML = `<h3>${escapeHtml(k.title)}</h3>
+    <div class="meta">${escapeHtml(c.structure)} · ${k.scenes.length} scenes · 🟢 ${f.green} 🟡 ${f.yellow}${f.red ? " 🔴 " + f.red : ""}</div>
+    <div>${escapeHtml(k.logline)}</div>
+    <ol>${k.scenes.map(s => `<li><span class="${s.signature ? "sig" : ""}">${s.signature ? "★ " : ""}${escapeHtml(s.title)}</span>
+      <div>${escapeHtml(s.what_happens)}</div>
+      ${s.text_on_screen.length ? `<div class="lines">“${s.text_on_screen.map(escapeHtml).join("” · “")}”</div>` : ""}</li>`).join("")}</ol>`;
+  return el;
+}
+
+function showIdeas() { $("ideas").hidden = false; $("composer").hidden = true; }
+function ideaStatus(text) { $("ideaStatus").textContent = text || ""; }
+
+function addCard(c) {
+  showIdeas();
+  const el = ideaCard(c);
+  const b = document.createElement("button");
+  b.textContent = "Work on this one";
+  b.onclick = () => send("choose", { concept_id: c.id });
+  el.appendChild(b);
+  $("cards").appendChild(el);
+}
+
+function showChosen(c) {
+  showIdeas();
+  chosen = c;
+  if (!versions.some(v => v.id === c.id)) versions.push(c);
+  $("cards").innerHTML = ""; $("moreBox").hidden = true;
+  $("chosen").hidden = false;
+  $("chosenCard").innerHTML = "";
+  $("chosenCard").appendChild(ideaCard(c));
+  $("versions").innerHTML = versions.length > 1 ? "Versions: " : "";
+  if (versions.length > 1) for (const v of versions) {
+    const b = document.createElement("button");
+    b.className = "ghost" + (v.id === c.id ? " current" : "");
+    b.textContent = `v${v.version}`; b.title = v.feedback || "first version";
+    b.onclick = () => v.id !== chosen.id && send("revert", { concept_id: v.id });
+    $("versions").appendChild(b);
+  }
+  $("tweaks").innerHTML = "";
+  for (const t of tweakChips) {
+    const b = document.createElement("button");
+    b.textContent = t;
+    b.onclick = () => tweak(t, true);
+    $("tweaks").appendChild(b);
+  }
+}
+
+async function tweak(text, tapped) {
+  if (!chosen || !text.trim()) return;
+  if (await send("feedback", { concept_id: chosen.id, text, tapped })) $("tweakText").value = "";
+}
+
+$("tweakSend").onclick = () => tweak($("tweakText").value.trim(), false);
+$("moreIdeas").onclick = () => send("more_ideas");
+$("acceptBtn").onclick = () => chosen && send("accept", { concept_id: chosen.id });
+
+function showAccepted(text) {
+  showIdeas();
+  $("chosen").hidden = true; $("cards").innerHTML = ""; $("moreBox").hidden = true; ideaStatus("");
+  $("acceptedText").textContent = text; $("accepted").hidden = false;
+}
+
+function renderConceptStage(c) {
+  tweakChips = c.tweaks;
+  if (c.phase === "accepted") { versions = c.versions; return showAccepted(c.text.accepted); }
+  if (c.pending) return showPrompt(c.pending);
+  showIdeas();
+  if (c.phase === "generating") { ideaStatus(c.text.generating); c.cards.forEach(addCard); return; }
+  if (c.phase === "presenting") { ideaStatus(c.text.ready); c.cards.forEach(addCard); $("moreBox").hidden = false; return; }
+  if (c.phase === "refining") {
+    versions = c.versions;
+    showChosen(c.versions.find(v => v.id === c.chosen_id));
+    ideaStatus(c.working ? c.text.refining : "");
+  }
+}
+
+function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---------- events ----------
+
+function listen(after) {
+  source?.close();
+  source = new EventSource(`/gifts/${giftId}/events?after=${after}`, { withCredentials: true });
+  const on = (type, fn) => source.addEventListener(type, (e) => fn(JSON.parse(e.data)));
+  on("question", showPrompt);
+  on("message", (d) => bubble(d.text, "bot"));
+  on("photos.prompt", showPhotoStep);
+  on("photo.added", (d) => { photos.set(d.photo.id, d.photo); renderPhotos(); });
+  on("photo.removed", (d) => { photos.delete(d.photo_id); renderPhotos(); });
+  on("photo.captioned", (d) => { const p = photos.get(d.photo_id);
+    if (p) { p.caption = d.caption; p.linked_answer_seq = d.linked_answer_seq; } });
+  on("intake.done", () => { $("composer").hidden = true; $("photoStep").hidden = true; });
+  on("error", (d) => bubble(d.message, "bot"));
+  on("concepts.generating", (d) => { showIdeas(); $("cards").innerHTML = ""; $("moreBox").hidden = true; ideaStatus(d.text); });
+  on("concept.ready", (d) => addCard(d.concept));
+  on("concepts.ready", (d) => { ideaStatus(d.text); $("moreBox").hidden = false; });
+  on("concept.chosen", (d) => { tweakChips = d.tweaks; ideaStatus(""); showChosen(d.concept); });
+  on("concept.refining", (d) => ideaStatus(d.text));
+  on("concept.updated", (d) => { ideaStatus(d.change_summary); showChosen(d.concept); });
+  on("concept.conflict", (d) => ideaStatus(d.message));
+  on("concept.accepted", (d) => showAccepted(d.text));
+}
+
+// ---------- startup ----------
+
+async function load() {
+  const s = await api("");
+  if (s.phase === "basics") { $("basics").hidden = false; listen(s.last_event_seq); return; }
+  for (const c of s.conversation) {
+    bubble(c.question, "bot");
+    bubble(c.skipped ? "Skipped" : c.answer, "me", c.skipped ? "skip" : "");
+  }
+  for (const p of s.photos) photos.set(p.id, p);
+  if (s.concepts) renderConceptStage(s.concepts);
+  else if (s.pending) showPrompt(s.pending);
+  else if (s.photos_prompt) showPhotoStep(s.photos_prompt);
+  listen(s.last_event_seq);
+}
+
+$("startBtn").onclick = async () => {
+  const r = await fetch("/gifts", { method: "POST", credentials: "same-origin" });
+  giftId = (await r.json()).gift_id;
+  history.replaceState(null, "", `?gift=${giftId}`);
+  $("start").hidden = true;
+  load();
+};
+
+$("basics").onsubmit = async (e) => {
+  e.preventDefault();
+  const recipient = $("b_recipient").value.trim();
+  const ok = await send("basics", {
+    sender_name: $("b_sender").value.trim(), recipient_name: recipient,
+    nickname: $("b_nick").value.trim() || "same", relationship: $("b_rel").value.trim(),
+    occasion: $("b_occ").value.trim(), language: $("b_lang").value });
+  if (ok) $("basics").hidden = true;
+};
+
+$("send").onclick = () => answer($("answer").value.trim(), false);
+$("answer").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); }
+});
+$("skip").onclick = () => pending && reply(pending, "Skipped", "skip", { prompt_id: pending.id }, "skip");
+$("enough").onclick = () => pending && reply(pending, "That's enough", "done", { prompt_id: pending.id }, "skip");
+
+if (giftId) load().catch(() => { giftId = null; history.replaceState(null, "", "/"); $("start").hidden = false; });
+else $("start").hidden = false;
+</script>
+</body>
+</html>

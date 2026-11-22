@@ -1,0 +1,85 @@
+# Sender-facing lines in the concept stage, per chat language (fallback: english).
+english:
+  target: "Where will they open it?"
+  target_options:
+    - {value: both, label: "Phone and computer", help: "Works everywhere. Designed to look beautiful on a phone. Best if you'll send it on WhatsApp or aren't sure."}
+    - {value: desktop, label: "Computer only", help: "The richest version: bigger worlds, more effects and detail. On a phone it shows a message asking to open it on a computer."}
+  vibe: "What feeling should the gift have?"
+  vibe_options:
+    - {value: dreamy, label: "Dreamy"}
+    - {value: playful, label: "Playful"}
+    - {value: elegant, label: "Elegant"}
+    - {value: nostalgic, label: "Nostalgic"}
+    - {value: cozy, label: "Cozy"}
+    - {value: romantic, label: "Romantic"}
+    - {value: auto, label: "You choose"}
+  generating: "Creating ideas from your memories… this takes about a minute."
+  ready: "Here are a few ideas. Pick the one you like most, and we can shape it together."
+  tweaks: ["Calmer", "More playful", "Shorter", "Use a different memory here", "Change the setting"]
+  refining: "Updating the idea…"
+  accepted: "Lovely. We'll start building your gift now."
+  failed_generate: "Sorry, we couldn't create ideas this time. Please choose the feeling again to retry."
+  failed_refine: "Sorry, that change didn't work. Please try again."
+malayalam / manglish:
+  target: "Avar ithu evide aanu thurakkuka?"
+  target_options:
+    - {value: both, label: "Phone-ilum computer-ilum", help: "Evideyum work aakum. Phone-il bhangiyaayi kaanaan design cheythathu. WhatsApp-il ayakkanenkil ithu best."}
+    - {value: desktop, label: "Computer-il maathram", help: "Ettavum rich version: valiya lokam, kooduthal effects. Phone-il thurannal computer-il thurakkan parayum."}
+  vibe: "Gift-inu enthu feel venam?"
+  vibe_options:
+    - {value: dreamy, label: "Dreamy"}
+    - {value: playful, label: "Playful"}
+    - {value: elegant, label: "Elegant"}
+    - {value: nostalgic, label: "Nostalgic"}
+    - {value: cozy, label: "Cozy"}
+    - {value: romantic, label: "Romantic"}
+    - {value: auto, label: "Ningal theerumanikku"}
+  generating: "Ningalude ormakalil ninnu ideas undaakkunnu… oru minute edukkum."
+  ready: "Ithaa kurachu ideas. Ishtapetta onnu edukkoo, namukku athu orumichu shape cheyyaam."
+  tweaks: ["Kurachu calm aakku", "Kurachu playful aakku", "Cheruthaakku", "Vere oru orma use cheyyu", "Setting maattu"]
+  refining: "Idea update cheyyunnu…"
+  accepted: "Super. Ningalude gift ini build cheyyaan thudangum."
+  failed_generate: "Kshamikkanam, ippo ideas undaakkan pattiyilla. Feel onnu koodi select cheythu try cheyyoo."
+  failed_refine: "Kshamikkanam, aa maattam nadannilla. Onnu koodi try cheyyoo."
+hindi / hinglish:
+  target: "Woh ise kahan kholenge?"
+  target_options:
+    - {value: both, label: "Phone aur computer", help: "Har jagah chalega. Phone par sundar dikhne ke liye banaya. WhatsApp par bhejna hai toh yahi best."}
+    - {value: desktop, label: "Sirf computer", help: "Sabse rich version: bade worlds, zyada effects. Phone par kholne par computer par kholne ko kahega."}
+  vibe: "Gift ka feel kaisa ho?"
+  vibe_options:
+    - {value: dreamy, label: "Dreamy"}
+    - {value: playful, label: "Playful"}
+    - {value: elegant, label: "Elegant"}
+    - {value: nostalgic, label: "Nostalgic"}
+    - {value: cozy, label: "Cozy"}
+    - {value: romantic, label: "Romantic"}
+    - {value: auto, label: "Aap chuno"}
+  generating: "Aapki yaadon se ideas bana rahe hain… ek minute lagega."
+  ready: "Yeh rahe kuch ideas. Jo sabse achha lage woh chuno, phir milkar use shape karenge."
+  tweaks: ["Thoda calm", "Thoda playful", "Chhota karo", "Yahan doosri yaad use karo", "Setting badlo"]
+  refining: "Idea update ho raha hai…"
+  accepted: "Bahut badhiya. Ab aapka gift banana shuru karte hain."
+  failed_generate: "Maaf kijiye, abhi ideas nahi ban paaye. Feel dobara chunkar try kijiye."
+  failed_refine: "Maaf kijiye, woh badlaav nahi ho paaya. Dobara try kijiye."
+tamil / tanglish:
+  target: "Avanga idha enga open pannuvanga?"
+  target_options:
+    - {value: both, label: "Phone-um computer-um", help: "Ellaa idathilum work aagum. Phone-la azhaga theriya design pannadhu. WhatsApp-la anuppa idhu best."}
+    - {value: desktop, label: "Computer mattum", help: "Romba rich version: periya ulagam, neraya effects. Phone-la open panna computer-la open panna sollum."}
+  vibe: "Gift-ku enna feel venum?"
+  vibe_options:
+    - {value: dreamy, label: "Dreamy"}
+    - {value: playful, label: "Playful"}
+    - {value: elegant, label: "Elegant"}
+    - {value: nostalgic, label: "Nostalgic"}
+    - {value: cozy, label: "Cozy"}
+    - {value: romantic, label: "Romantic"}
+    - {value: auto, label: "Neenga mudivu pannunga"}
+  generating: "Unga ninaivugal-la irundhu ideas ready pannrom… oru nimisham aagum."
+  ready: "Idho sila ideas. Pidicha onna select pannunga, sendhu adha shape pannalam."
+  tweaks: ["Konjam calm-a", "Konjam playful-a", "Chinnadha pannunga", "Inga vera ninaivu use pannunga", "Setting maathunga"]
+  refining: "Idea update aagudhu…"
+  accepted: "Super. Ippo unga gift build panna aarambikkirom."
+  failed_generate: "Mannikkavum, ippo ideas ready panna mudiyala. Feel thirumba select panni try pannunga."
+  failed_refine: "Mannikkavum, andha maatram nadakkala. Thirumba try pannunga."
