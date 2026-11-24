@@ -62,6 +62,7 @@ us. The language plumbing stays (a language field, texts per language), but isn'
 | Models | behind one adapter (`core/llm`); per-model rate limiter counting requests **and tokens** per minute (built). See §2.1 |
 | Gift Player | React + TypeScript + Vite; **React Three Fiber + drei** (the only 3D engine), GSAP, Howler; pinned versions (planned, M0) |
 | Build sandbox | Docker containers with Node, the pinned toolchain and headless Chromium (Playwright) (planned, M3) |
+| Kit search | **Qdrant** (vector database) with local embedding, sparse and reranker models; Postgres stays the source of truth (planned, M4) |
 | Object storage | local directory in development; S3-compatible (e.g. R2) later (built for local) |
 | Hosting | container hosting for the API and workers (WebSockets aren't used, but long-running workers and SSE rule out serverless); gift files on object storage + CDN (open question) |
 
@@ -171,42 +172,95 @@ State machine: `target → vibe → generating → presenting ⟲ → refining �
 - **Accepted:** the version is frozen, the stage becomes `building`, and a `build` job is queued in the same
   transaction.
 
-### 4.3 Builder (planned, M3): hybrid, spec-first
-The builder is a separate worker, scaled on its own, that may grow sub-agents. It turns an accepted concept into a
-gift package.
+### 4.3 Builder (planned, M3): creativity first, then components
+The builder is a separate worker, scaled on its own. It turns an accepted concept into a gift package. *Design
+locked 2026-11-25; the state flow, checkpointing and failure handling are still to be designed.*
 
 **Inputs** (the job carries only `gift_id` and `concept_id`): the accepted concept, the target and vibe, the brief
 (answers word for word, facts, what to leave out), photos and captions (later; the first version is photo-free),
-the refinement history, and on our side the player and its contract, the manifest schema, the kit and its
-catalogue.
+the refinement history, and on our side the player and its contract, the manifest schema and the kit.
 
-**Hybrid approach.** Generating whole 3D code per gift is unreliable and far too expensive for our token budgets;
-a fixed component vocabulary alone would make gifts converge. So:
-- The **Director** (a model) writes a **scene description** (JSON) that composes kit components: environments,
-  props, effects, text styles, camera paths, interactions, transitions, theme, timing. It also drafts the sign-off
-  and main message. It selects components; it doesn't modify them.
-- Where the kit lacks something (a 🟡 part), the **Author** (a model) writes **one new component** against a
-  template, tested in the sandbox. Creativity isn't limited to the kit: the kit grows.
-- The player renders the description. A gift is mostly data on a frozen player version.
+**The rule: design first, reuse only where it fits exactly.** The kit never shapes the idea; it only realises it
+faster. Quality is never traded for reuse. Early gifts cost more (most parts get built); the kit grows from real
+designs, and every gift adds components with their design brief, code, results and usage history, which is what
+lowers cost and raises quality over time.
 
-**Loop**
+**Flow**
 ```
-concept ─► Director: scene description (+ sign-off, main message)
-        ─► Author: new components the description needs (draft scope)
-        ─► validate: schema, components exist, text limits, every text traces to the brief or concept,
-                     no personal strings in component code
-        ─► render in the sandbox: headless browser, phone + desktop profiles → screenshots, fps, errors
-        ─► a critic groups the findings into one clean summary (by objective) → targeted repair of only the
-           failing scene or component
-        ─► fallback ladder: a custom component that keeps failing is replaced by the nearest stable kit
-           component that keeps the part's emotional core
-        ─► package (§3.3) → preview for the sender
+1. Imagine   (kit hidden)   Director designs the gift freely: scenes, settings, objects, effects, camera,
+                            pacing, interactions, theme, the signature moment; drafts the sign-off and main message
+2. Match                    per designed element: retrieve (Qdrant) → rerank → strict fit check
+                              fits     → reuse the component with these parameters
+                              almost   → build a new version (e.g. add a missing parameter or anchor)
+                              no       → build a new component
+3. Build                    Author writes the missing components / versions in the sandbox
+4. Script                   Director writes the scene description (§3.3), composing reused and new components
+5. Verify → Editor → repair targeted repair of only what failed; fallback ladder; budgets; else back to concepts
+6. Package → sender preview → approval → publish (§4.5)
+7. Curate (after approval)  drafts → candidates → stable, indexed in Qdrant
 ```
 
-**Kit growth (careful upsert).** `draft` (this gift only) → `candidate` (generic and parameterised, not a
-near-duplicate, with description, params, thumbnail and test scene; leakage-checked) → `stable` (used in N gifts
-without failures and survives the regression evals) → `deprecated`. Versions are immutable; gifts pin them;
-provenance and usage stats are recorded. Seeding: a hand-built starter kit, enough for the M0 gift.
+**The crew**
+| Role | Kind | Job |
+|---|---|---|
+| **Director** | agent with tools | designs (kit hidden), writes the script, theme, timing, interactions, each component's parameters; drafts the sign-off and main message. Tools: read the brief and concept, write and validate the script, preview-render a scene, read findings, message the Author |
+| **Matcher** | retrieval + a model | retrieve, rerank, strict fit check (§4.3.1). Later: render a candidate with its parameters to check the fit visually |
+| **Author** | agent with tools | builds new components and versions against the component template. Tools: write and edit files in its component folder, compile, render the test scene, screenshot, measure render cost, search assets, start helpers |
+| **Verifier** | code + an inspector agent (later) | checks the whole gift and each new component (§4.4). The inspector takes extra screenshots to pin a problem down |
+| **Editor** | a model (light tools) | turns findings into one clear repair summary, by objective, using past lessons |
+| **Safety check** | a model + rules | checks every drafted text and the gift for harmful content and faithfulness |
+| **Asset sourcer** | agent with tools | finds free models, textures, music, fonts; checks licences; converts and compresses; previews |
+| **Curator** | agent with tools | after approval: removes personal content, parameterises, checks near-duplicates, promotes, writes cards and thumbnails, updates Qdrant |
+| **Orchestrator** | code (state machine) | runs the build: step order, routing messages, budgets, fallbacks, escalation. *Later option:* make it an LLM supervisor with tools that picks from the moves the code allows (repair, ask, swap in the fallback, accept, send back), the same "code allows, model chooses" pattern as the interviewer |
+| **Build worker, publisher** | code | assemble the sandbox, copy components, generate the registry, compile, test, package; publish |
+
+**Agents talk through the orchestrator**, in typed messages: `clarify`, `propose_alternative`, `review`,
+`request`, `blocker`. The orchestrator routes them, records answers in a **shared build state** (design, script,
+component status, findings, open questions), and limits them: a few rounds per issue, a token budget per
+conversation and per gift; an unsettled issue escalates to the Director, then to the sender in plain words. Agents
+may start sub-agents within their own budget. **Least privilege:** each agent has only its own tools; the Author
+writes only in its component folder in the sandbox; the matcher and editor are read-only. Every message and tool
+call is a harness signal.
+
+**Rules for components and scripts**
+- **The app shell is ours.** The player (`main.tsx`, `App.tsx`, the runtime: scene director, anchors, camera,
+  interactions, text layer, transitions, audio, quality, lock) is written by us and versioned; the builder never
+  edits it. It adds components, the script and the manifest; a generated registry maps component ids to code
+  (lazy imports, so each scene's code loads when needed). A need the runtime can't meet (a new interaction type)
+  is a player change by us, recorded as a capability-gap signal.
+- **A component** is an immutable folder per version: `index.tsx` (props from its parameters, reads the theme,
+  registers its anchors, approved imports only), `params.schema.json`, `anchors.json`, assets, a test scene, a
+  thumbnail, a card, its report.
+- **Placement is by named anchors**, not coordinates; anchors carry a kind (surface, viewpoint, point), size,
+  capacity and orientation, so the validator can prove placements before rendering. A small, capped offset is
+  allowed for fine positioning; a missing spot means a new component version.
+- **Everything is deterministic at run time:** seeded randomness for particles, time-based animation. The player
+  is an interpreter with no AI in it.
+- **Colours and theme** come from the Director's theme, which components read through the runtime. **Physics**
+  lives inside components (the Director only sets parameters); the seed kit has none, and adding an engine is a
+  player change.
+
+#### 4.3.1 Matching: Qdrant + local models
+- **Postgres is the source of truth** for components (cards, versions, status, stats, file locations). **Qdrant**
+  holds the search index: a dense vector (meaning) and a sparse vector (keywords) per component card, plus filter
+  fields (kind, status, device rating, style). A job keeps Qdrant in sync; it can always be rebuilt from Postgres.
+  In development Qdrant runs in local mode (a folder, no server).
+- **Local models**, no API quota: an embedding model, a sparse (keyword) model, a small cross-encoder reranker.
+- **Pipeline:** filter → hybrid retrieve (~20) → rerank (~4) → **fit check** (a model reads those cards and decides
+  strictly: fits with these parameters / almost, missing this / no). Reranking orders; the fit check decides, and
+  "no" is a valid answer that triggers building.
+- **Learning:** pass rates feed the ranking; a fit that the verifier later contradicts is recorded as a lesson or a
+  test.
+- With a small kit (tens of components), retrieval can simply return every card that passes the filters; the
+  interface (`find_kit_candidates(element)`) stays the same as the kit grows.
+
+**Phases**
+| Phase | Adds |
+|---|---|
+| M3a | Director (with tools), orchestrator, code verifier, safety check, a simple matcher and editor. Elements with no fit are flagged for us to build by hand |
+| M3b | Author (with tools), component tests in the sandbox, the Editor as its own role, the verifier's inspector |
+| M4 | matcher with Qdrant and reranker, curator, asset sourcer, the visual fit check |
+| later | the orchestrator as an LLM supervisor, if the signals show fixed rules making bad calls |
 
 ### 4.4 Verifier (planned)
 | Check | How |
@@ -320,8 +374,8 @@ golden gifts.
 | **Concepts** | target, vibe, plan strategy, feasibility checks, judge, refinement, accept → build job | **built** (own-idea input, cross-gift variety planned) |
 | **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | next |
 | **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | next |
-| **M3** | Builder v1: Director + Author, sandbox, verifier, critic + targeted repair, fallback ladder | after M0 |
-| **M4** | Kit growth: candidate/stable promotion, provenance, pinning, pruning | after M3 |
+| **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | after M0 |
+| **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | after M3 |
 | **M5** | Variety measures, styles, polish; photos in gifts; languages (when models allow) | later |
 | **M6** | Private beta (paid models): real senders, operator review of every gift | later |
 
@@ -331,10 +385,12 @@ golden gifts.
 1. Link format: a code path, a personal subdomain, or both
 2. Gift lifetime: forever or a set period
 3. Hosting for the API and workers (container platform) and for gift files (object storage + CDN)
-4. The scene description format: designed before M0 code
-5. The first art styles and the seed kit's contents
-6. Lock types for M0: question with answers, password, none
-7. Devices for the capability probes
-8. Music: a small royalty-free set picked by mood (source to decide)
-9. How much operator review is required before a gift is sent, in the beta
-10. When to move to paid models (required before real senders)
+4. The scene description format: designed before M0 code (draft in the conversation of 2026-11-25)
+5. The builder's state flow, checkpointing and failure handling (resume after a crash, partial results)
+6. The first art styles and the seed kit's contents
+7. Lock types for M0: question with answers, password, none
+8. Devices for the capability probes
+9. Music: a small royalty-free set picked by mood (source to decide)
+10. How much operator review is required before a gift is sent, in the beta
+11. When to move to paid models (required before real senders)
+12. Whether the orchestrator becomes an LLM supervisor with tools (later, based on signals)
