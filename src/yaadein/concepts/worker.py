@@ -16,7 +16,7 @@ from yaadein.concepts.brief import load_brief
 from yaadein.concepts.machine import ConceptState
 from yaadein.concepts.schemas import Concept
 from yaadein.concepts.service import GENERATE, REFINE, ask, concept_json, save, texts
-from yaadein.core import bus, llm
+from yaadein.core import bus, harness, llm
 from yaadein.core.db.pool import acquire
 from yaadein.core.db.repo import Q
 from yaadein.core.events import add_event
@@ -32,6 +32,18 @@ async def _state(conn, gift_id) -> tuple[asyncpg.Record, ConceptState]:
 
 
 async def handle_generate(job: asyncpg.Record) -> None:
+    async with harness.collecting(job["gift_id"]):
+        await _generate(job)
+        harness.confirm()
+
+
+async def handle_refine(job: asyncpg.Record) -> None:
+    async with harness.collecting(job["gift_id"]):
+        await _refine(job)
+        harness.confirm()
+
+
+async def _generate(job: asyncpg.Record) -> None:
     gift_id, round_ = job["gift_id"], job["payload"]["round"]
     async with acquire() as conn:
         gift = await conn.fetchrow(Q.load_gift, gift_id)
@@ -42,7 +54,7 @@ async def handle_generate(job: asyncpg.Record) -> None:
         done = {r["slot"] for r in await conn.fetch(Q.round_slots, gift_id, round_)}
         brief = await load_brief(conn, gift_id)
 
-    errors = []
+    errors, t0 = [], asyncio.get_running_loop().time()
     async for slot, result in generator.generate_round(brief, state.target, state.vibe, [s for s in SLOTS if s not in done]):
         if isinstance(result, Exception):
             errors.append(result)
@@ -61,14 +73,18 @@ async def handle_generate(job: asyncpg.Record) -> None:
         gift, now = await _state(conn, gift_id)
         if now.phase != "generating" or now.round != round_:
             return
-        if not await conn.fetch(Q.round_slots, gift_id, round_):
+        cards = len(await conn.fetch(Q.round_slots, gift_id, round_))
+        harness.record("concepts", "round", rule="ok" if cards == len(SLOTS) else "partial" if cards else "empty",
+                       cards=cards, errors=len(errors), seconds=round(asyncio.get_running_loop().time() - t0, 1),
+                       attempt=job["attempts"])
+        if not cards:
             raise llm.LLMError(f"no concept could be generated ({len(errors)} errors)")   # retried by the queue
         now.phase = "presenting"
         await save(conn, gift_id, now)
         await add_event(conn, gift_id, E.CONCEPTS_READY, {"round": round_, "text": texts(gift["language"])["ready"]})
 
 
-async def handle_refine(job: asyncpg.Record) -> None:
+async def _refine(job: asyncpg.Record) -> None:
     gift_id, concept_id = job["gift_id"], job["payload"]["concept_id"]
     async with acquire() as conn:
         gift = await conn.fetchrow(Q.load_gift, gift_id)
@@ -106,6 +122,12 @@ async def handle_refine(job: asyncpg.Record) -> None:
 
 async def handle_failed(job: asyncpg.Record) -> None:
     """A job gave up after its retries: put the gift back where the sender can try again, and say so."""
+    async with harness.collecting(job["gift_id"]):
+        harness.record("concepts", "job_failed", rule=job["kind"], attempts=job["attempts"])
+        await _failed(job)
+
+
+async def _failed(job: asyncpg.Record) -> None:
     async with acquire() as conn, conn.transaction():
         gift, state = await _state(conn, job["gift_id"])
         t = texts(gift["language"])

@@ -190,6 +190,38 @@ CREATE TABLE public.gifts (
 );
 
 --
+-- Name: harness_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.harness_events (
+    id bigint NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    stage text NOT NULL,
+    kind text NOT NULL,
+    rule text,
+    model text,
+    gift_id uuid,
+    details jsonb DEFAULT '{}'::jsonb NOT NULL
+);
+
+--
+-- Name: harness_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.harness_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: harness_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.harness_events_id_seq OWNED BY public.harness_events.id;
+
+--
 -- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -293,6 +325,12 @@ ALTER TABLE ONLY public.events ALTER COLUMN seq SET DEFAULT nextval('public.even
 ALTER TABLE ONLY public.facts ALTER COLUMN id SET DEFAULT nextval('public.facts_id_seq'::regclass);
 
 --
+-- Name: harness_events id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_events ALTER COLUMN id SET DEFAULT nextval('public.harness_events_id_seq'::regclass);
+
+--
 -- Name: jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -341,6 +379,13 @@ ALTER TABLE ONLY public.gifts
     ADD CONSTRAINT gifts_pkey PRIMARY KEY (id);
 
 --
+-- Name: harness_events harness_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_events
+    ADD CONSTRAINT harness_events_pkey PRIMARY KEY (id);
+
+--
 -- Name: idempotency_keys idempotency_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -385,6 +430,12 @@ CREATE INDEX events_gift_seq ON public.events USING btree (gift_id, seq);
 --
 
 CREATE INDEX facts_gift ON public.facts USING btree (gift_id);
+
+--
+-- Name: harness_events_stage_kind_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX harness_events_stage_kind_at ON public.harness_events USING btree (stage, kind, at);
 
 --
 -- Name: jobs_claimable; Type: INDEX; Schema: public; Owner: -
@@ -458,6 +509,13 @@ ALTER TABLE ONLY public.facts
 
 ALTER TABLE ONLY public.facts
     ADD CONSTRAINT facts_upload_id_fkey FOREIGN KEY (upload_id) REFERENCES public.uploads(id) ON DELETE CASCADE;
+
+--
+-- Name: harness_events harness_events_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_events
+    ADD CONSTRAINT harness_events_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE SET NULL;
 
 --
 -- Name: idempotency_keys idempotency_keys_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

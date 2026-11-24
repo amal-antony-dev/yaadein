@@ -14,13 +14,13 @@ WE_WORDS = re.compile(r"\b(we|us|our|njangal|njangalude|nammal|nammude|namukk\w*
 SIMILAR = 0.6   # questions at least this similar to an earlier one get regenerated
 
 
-def question_problem(P: Prompts, question: str, earlier_questions: list[str]) -> str | None:
-    """Return a correction for the model, or None if the question is fine."""
+def question_problem(P: Prompts, question: str, earlier_questions: list[str]) -> tuple[str, str] | None:
+    """Return (rule name, correction for the model), or None if the question is fine."""
     if m := WE_WORDS.search(question):
-        return P.render("we_word", word=m.group(0))
+        return "we_word", P.render("we_word", word=m.group(0))
     if question.count("?") > 1:
-        return P.render("multiple_questions")
+        return "multiple_questions", P.render("multiple_questions")
     for q in earlier_questions:
         if SequenceMatcher(None, question.lower(), q.lower()).ratio() >= SIMILAR:
-            return P.render("too_similar", earlier=q)
+            return "too_similar", P.render("too_similar", earlier=q)
     return None

@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
+from yaadein.core import harness
 from yaadein.core.db.pool import acquire
 from yaadein.core.db.repo import Q
 from yaadein.core.events import add_event
@@ -64,7 +65,27 @@ async def load_snapshot(conn: asyncpg.Connection, gift: asyncpg.Record, state: I
 
 async def apply_action(gift_id: UUID, key: str, action: A.Action) -> bool:
     """Apply one action. Returns True if it was a duplicate (already applied). Raises ActionRejected / Busy /
-    llm.LLMError / DBBusy."""
+    llm.LLMError / DBBusy. Harness signals for the step are written when it ends (DESIGN.md §8)."""
+    async with harness.collecting(gift_id):
+        try:
+            duplicate = await _apply_action(gift_id, key, action)
+        except ActionRejected as e:
+            harness.record("intake", "rejected", rule=_reason(e), action=action.type)
+            raise
+        except Busy:
+            harness.record("intake", "busy", action=action.type)
+            raise
+        if not duplicate:
+            harness.confirm()
+        return duplicate
+
+
+def _reason(e: Exception) -> str:
+    text = str(e).lower()
+    return "stale_prompt" if "already answered" in text else "wrong_step" if "not expected" in text else "other"
+
+
+async def _apply_action(gift_id: UUID, key: str, action: A.Action) -> bool:
     async with acquire() as conn, conn.transaction():                       # ---- tx1
         gift = await lock_gift(conn, gift_id)
         if await conn.fetchval(Q.idempotency_key_used, gift_id, key):
@@ -133,31 +154,40 @@ async def _prepare(conn, gift: asyncpg.Record, state: IntakeState, action: A.Act
                    "question": p.text, "options": p.options, "answer": text,
                    "tapped": not skipped and action.tapped and text in p.options, "skipped": skipped}
             snap.answers.append(new)
+            harness.record("intake", "skip" if skipped else "answer", rule=p.slot, on_success=True,
+                           move=p.move, tapped=new["tapped"], chars=0 if skipped else len(text))
             return ModelStep(state=state, snap=snap, basics=basics_of(gift), new_answer=new)
 
         case A.Checkpoint() if action.choice == "more":
             _need(state, "checkpoint")
             state.checkpoint = "more"
             state.topic_limit = len(state.topics) + EXTRA_TOPICS
+            harness.record("intake", "checkpoint", rule="more", on_success=True, topics=len(state.topics))
             state.phase = "interview"
             return ModelStep(state=state, snap=await load_snapshot(conn, gift, state), basics=basics_of(gift))
 
         case A.Checkpoint():   # "ideas"
             _need(state, "checkpoint")
             state.checkpoint = "ideas"
+            harness.record("intake", "checkpoint", rule="ideas", on_success=True, topics=len(state.topics))
             await _end_interview(conn, gift, state, await load_snapshot(conn, gift, state))
 
         case A.Done():
             _need(state, "interview")
+            harness.record("intake", "done_early", rule=state.pending.slot if state.pending else None,
+                           on_success=True, topics=len(state.topics))
             await _end_interview(conn, gift, state, await load_snapshot(conn, gift, state))
 
         case A.Caption():
             if state.phase not in ("photos", "avoid"):
                 raise ActionRejected("Photos can be captioned after the interview.")
             await _caption(conn, gid, action)
+            harness.record("intake", "caption", rule="linked" if action.linked_answer_seq is not None else "typed",
+                           on_success=True, has_text=bool(action.text))
 
         case A.PhotosDone():
             _need(state, "photos")
+            harness.record("intake", "photos", on_success=True, count=await conn.fetchval(Q.count_photos, gid))
             q, opts = texts(gift["language"])["avoid"]
             state.phase = "avoid"
             state.pending = Pending(kind="avoid", text=q, options=opts, slot="avoid", move="avoid")
@@ -167,6 +197,8 @@ async def _prepare(conn, gift: asyncpg.Record, state: IntakeState, action: A.Act
             _need(state, "avoid")
             p = state.pending
             tapped = action.tapped and action.text in p.options
+            harness.record("intake", "avoid", rule="tapped" if tapped else "typed", on_success=True,
+                           option=p.options.index(action.text) if tapped else None)
             row = await _insert_answer(conn, gid, p, action.text, tapped, skipped=False)
             # kept verbatim: it's an instruction for the later stages, not a memory
             await conn.execute(Q.insert_fact, gid, row["id"], None, "avoid", action.text, False, False)

@@ -13,7 +13,7 @@ import asyncpg
 import yaml
 
 from yaadein.concepts.machine import MAX_REFINEMENTS, MAX_ROUNDS, ConceptState
-from yaadein.core import bus
+from yaadein.core import bus, harness
 from yaadein.core.db.pool import acquire
 from yaadein.core.db.repo import Q
 from yaadein.core.events import add_event
@@ -82,7 +82,23 @@ def _check_prompt(state: ConceptState, prompt_id: str) -> None:
 
 
 async def apply_action(gift_id: UUID, key: str, action) -> bool:
-    """Apply one concept-stage action. Returns True if it was a duplicate. Raises ActionRejected / Busy."""
+    """Apply one concept-stage action. Returns True if it was a duplicate. Raises ActionRejected / Busy.
+    Harness signals for the step are written when it ends (DESIGN.md §8)."""
+    async with harness.collecting(gift_id):
+        try:
+            duplicate = await _apply_action(gift_id, key, action)
+        except ActionRejected:
+            harness.record("concepts", "rejected", action=action.type)
+            raise
+        except Busy:
+            harness.record("concepts", "busy", action=action.type)
+            raise
+        if not duplicate:
+            harness.confirm()
+        return duplicate
+
+
+async def _apply_action(gift_id: UUID, key: str, action) -> bool:
     async with acquire() as conn, conn.transaction():
         gift = await lock_gift(conn, gift_id)
         if await conn.fetchval(Q.idempotency_key_used, gift_id, key):
@@ -105,18 +121,21 @@ async def _dispatch(conn, gift_id: UUID, state: ConceptState, action, language) 
             _need(state, "target")
             _check_prompt(state, action.prompt_id)
             state.target, state.phase = action.choice, "vibe"
+            harness.record("concepts", "target", rule=action.choice, on_success=True)
             await ask(conn, gift_id, state, "vibe", language)
 
         case A.Vibe():
             _need(state, "vibe")
             _check_prompt(state, action.prompt_id)
             state.vibe = None if action.mood == "auto" else action.mood
+            harness.record("concepts", "vibe", rule=action.mood, on_success=True)
             await _start_round(conn, gift_id, state, language)
 
         case A.MoreIdeas():
             _need(state, "presenting")
             if state.round >= MAX_ROUNDS:
                 raise ActionRejected("You've seen all the ideas we can make for now. Pick one, and we'll shape it together.")
+            harness.record("concepts", "more_ideas", on_success=True, round=state.round)
             await _start_round(conn, gift_id, state, language)
 
         case A.Choose():
@@ -126,6 +145,8 @@ async def _dispatch(conn, gift_id: UUID, state: ConceptState, action, language) 
                 raise ActionRejected("That idea isn't available.")
             await conn.execute(Q.set_concept_status, row["id"], gift_id, "chosen")
             state.chosen_id, state.phase = row["id"], "refining"
+            harness.record("concepts", "chosen", rule=row["structure"], on_success=True, slot=row["slot"],
+                           round=row["round"], checks_clean=not (row["checks"].get("issues") or row["checks"].get("inventions")))
             row = await conn.fetchrow(Q.get_concept, row["id"], gift_id)
             await add_event(conn, gift_id, E.CONCEPT_CHOSEN, {"concept": concept_json(row), "tweaks": t["tweaks"]})
 
@@ -138,6 +159,9 @@ async def _dispatch(conn, gift_id: UUID, state: ConceptState, action, language) 
             if state.refinements >= MAX_REFINEMENTS:
                 raise ActionRejected("That's as far as we can shape it here. Accept it, or go back to an earlier version.")
             state.working, state.request = True, action.text
+            tapped = action.tapped and action.text in t["tweaks"]   # chip labels are ours; free text is never stored
+            harness.record("concepts", "tweak", rule=action.text if tapped else "free_text", on_success=True,
+                           refinement=state.refinements + 1)
             await bus.enqueue(conn, REFINE, gift_id, {"concept_id": state.chosen_id})
             await add_event(conn, gift_id, E.CONCEPT_REFINING, {"text": t["refining"]})
 
@@ -152,6 +176,8 @@ async def _dispatch(conn, gift_id: UUID, state: ConceptState, action, language) 
             await conn.execute(Q.supersede_lineage, gift_id, current["round"], current["slot"])
             await conn.execute(Q.set_concept_status, target["id"], gift_id, "chosen")
             state.chosen_id = target["id"]
+            harness.record("concepts", "revert", on_success=True, to_version=target["version"],
+                           from_version=current["version"])
             target = await conn.fetchrow(Q.get_concept, target["id"], gift_id)
             await add_event(conn, gift_id, E.CONCEPT_CHOSEN, {"concept": concept_json(target), "tweaks": t["tweaks"]})
 
@@ -163,6 +189,7 @@ async def _dispatch(conn, gift_id: UUID, state: ConceptState, action, language) 
                 raise ActionRejected("That version isn't the current one.")
             await conn.execute(Q.set_concept_status, state.chosen_id, gift_id, "accepted")
             state.phase = "accepted"
+            harness.record("concepts", "accept", on_success=True, refinements=state.refinements, round=state.round)
             await bus.enqueue(conn, BUILD, gift_id, {"concept_id": state.chosen_id})
             await add_event(conn, gift_id, E.CONCEPT_ACCEPTED, {"concept_id": state.chosen_id, "text": t["accepted"]})
             return "building"

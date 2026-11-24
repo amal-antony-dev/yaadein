@@ -30,6 +30,7 @@ from groq import AsyncGroq, BadRequestError
 from groq import APIStatusError as GroqStatusError
 from pydantic import BaseModel
 
+from yaadein.core import harness
 from yaadein.core.config import settings
 
 log = logging.getLogger(__name__)
@@ -136,11 +137,13 @@ async def complete_json(model: str, system: str, messages: list[dict], schema: t
             # retry once; anything else that's a 400 is a real error
             if "json_validate_failed" not in str(e) or wait is None:
                 raise LLMError(f"{model}: {e}") from e
+            harness.record("llm", "invalid_json_retry", model=model)
             log.warning("%s returned invalid JSON; retrying", model)
         except (genai.errors.APIError, GroqStatusError) as e:
             code = getattr(e, "code", None) or getattr(e, "status_code", None)
             if code not in (429, 503):
                 raise LLMError(f"{model}: {e}") from e
+            harness.record("llm", "rate_limited" if code == 429 else "overloaded", model=model, gave_up=wait is None)
             if wait is None:
                 raise LLMBusy(f"{model}: still {code} after retries") from e
             log.warning("%s returned %s; retrying in %ss", model, code, wait)
@@ -148,6 +151,7 @@ async def complete_json(model: str, system: str, messages: list[dict], schema: t
         except LLMError:
             raise
         except Exception as e:   # network trouble (disconnects, timeouts, DNS ...): temporary, so retry
+            harness.record("llm", "network_retry", rule=type(e).__name__, model=model, gave_up=wait is None)
             if wait is None:
                 raise LLMError(f"{model}: network error after retries: {type(e).__name__}: {e}") from e
             log.warning("%s call failed (%s: %s); retrying in %ss", model, type(e).__name__, e, wait)

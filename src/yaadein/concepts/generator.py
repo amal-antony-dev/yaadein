@@ -16,7 +16,7 @@ from yaadein.concepts import catalogue
 from yaadein.concepts.brief import Brief
 from yaadein.concepts.checks import concept_issues
 from yaadein.concepts.schemas import Concept, Invention, Judgement, Refinement
-from yaadein.core import llm
+from yaadein.core import harness, llm
 from yaadein.core.config import settings
 from yaadein.core.prompts import load_prompts
 
@@ -70,6 +70,8 @@ async def _call(system: str, messages: list[dict], schema, temperature: float, m
         try:
             return schema.model_validate_json(result.raw), result.raw
         except ValidationError as e:
+            harness.record("concepts", "schema_fix", rule=role, model=model, errors=e.error_count(),
+                           retry=attempt == 0)
             if attempt == 1:
                 raise
             log.info("%s reply failed validation (%d errors); asking for a corrected reply", role, e.error_count())
@@ -106,9 +108,28 @@ async def check(brief: Brief, concept: Concept, target: str, signature: int | No
     try:
         inventions, judged = await judge(brief, concept, judge_model), True
     except llm.LLMError as e:   # a failed check mustn't throw away a good concept: keep it, marked unchecked
+        harness.record("concepts", "judge_failed", model=judge_model or _judge_model())
         log.warning("faithfulness judge failed; concept kept unchecked: %s", e)
         inventions, judged = [], False
     return Checked(concept=concept, issues=issues, inventions=inventions, judged=judged)
+
+
+ISSUE_RULES = (   # issue text -> rule name, for counting (checks.py and check() write these texts)
+    ("signature moments", "signature_count"), ("scenes;", "scene_count"), ("cites answers", "bad_answer_ref"),
+    ("uses none", "no_memory"), ("only on tapped", "tapped_only"), ("uses photos", "bad_photo_ref"),
+    ("unknown capability", "unknown_capability"), ("rated", "rating_too_green"),
+    ("has no alternative", "red_without_alternative"), ("as planned", "off_plan_signature"))
+
+
+def issue_rule(text: str) -> str:
+    return next((rule for key, rule in ISSUE_RULES if key in text), "other")
+
+
+def _record_findings(c: Checked, structure: str, phase: str) -> None:
+    for issue in c.issues:
+        harness.record("concepts", "issue", rule=issue_rule(issue), structure=structure, phase=phase)
+    for inv in c.inventions:
+        harness.record("concepts", "invention", rule=inv.kind, structure=structure, phase=phase)
 
 
 def _fix_message(c: Checked) -> str:
@@ -134,7 +155,9 @@ async def generate_one(brief: Brief, structure: str, target: str, vibe: str | No
         raise llm.LLMError(f"generator returned invalid JSON: {e}") from e
     concept.structure = structure
     checked = await check(brief, concept, target, signature, judge_model)
+    _record_findings(checked, structure, "first")
     if checked.clean:
+        _record_concept(checked, structure, repaired=False)
         return checked
     log.info("repairing %s concept: %d issues, %d inventions", structure, len(checked.issues), len(checked.inventions))
     messages += [{"role": "assistant", "content": raw}, {"role": "user", "content": _fix_message(checked)}]
@@ -142,9 +165,19 @@ async def generate_one(brief: Brief, structure: str, target: str, vibe: str | No
         repaired, _ = await _call(system, messages, Concept, 0.5)
     except (ValidationError, llm.LLMError):
         log.warning("repair failed; keeping the first version with its findings")
+        harness.record("concepts", "repair_failed", structure=structure)
+        _record_concept(checked, structure, repaired=False)
         return checked
     repaired.structure = structure
-    return await check(brief, repaired, target, signature, judge_model)   # findings stay visible if some remain
+    final = await check(brief, repaired, target, signature, judge_model)   # findings stay visible if some remain
+    _record_findings(final, structure, "after_repair")
+    _record_concept(final, structure, repaired=True)
+    return final
+
+
+def _record_concept(c: Checked, structure: str, repaired: bool) -> None:
+    harness.record("concepts", "concept", rule=structure, model=_model(), repaired=repaired, judged=c.judged,
+                   clean=c.clean, issues=len(c.issues), inventions=len(c.inventions), scenes=len(c.concept.scenes))
 
 
 # ---------- strategies for a round of 3 different concepts ----------
@@ -222,6 +255,7 @@ async def make_plan(brief: Brief, target: str, vibe: str | None, slots: list[int
                 raise ValueError("plan still invalid")
         return plan
     except (ValidationError, ValueError, llm.LLMError) as e:
+        harness.record("concepts", "planner_fallback", rule=type(e).__name__, model=_planner_model())
         log.warning("planner failed (%s); using the code fallback plan", e)
         return fallback_plan(brief, slots)
 
@@ -279,6 +313,7 @@ async def refine(brief: Brief, concept: Concept, request: str, target: str,
     except ValidationError as e:
         raise llm.LLMError(f"refiner returned invalid JSON: {e}") from e
     if ref.conflict.strip():
+        harness.record("concepts", "refine", rule="conflict", model=_model())
         return ref, None
     ref.concept.structure = concept.structure
     checked = await check(brief, ref.concept, target)
@@ -291,4 +326,6 @@ async def refine(brief: Brief, concept: Concept, request: str, target: str,
                 ref, checked = fixed, await check(brief, fixed.concept, target)
         except (ValidationError, llm.LLMError):
             log.warning("refinement repair failed; keeping the first result with its findings")
+    harness.record("concepts", "refine", rule="applied" if checked.clean else "applied_with_findings", model=_model(),
+                   issues=len(checked.issues), inventions=len(checked.inventions))
     return ref, checked
