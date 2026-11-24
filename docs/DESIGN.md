@@ -1,41 +1,52 @@
 # Yaadein — Design
 
-*Draft 1 · 2026-11-22 · Status: for review · Requirements: [REQUIREMENTS.md](REQUIREMENTS.md)*
+*Draft 2 · 2026-11-25 · Status: for review · Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) ·
+Research: [harness papers](research/harness-papers.md)*
+
+Draft 2 records the decisions made while building the intake and concept stages. **Built** marks what exists in
+code today; **planned** marks what doesn't yet.
 
 ---
 
 ## 1. Overview
 
 ```
- Sender (phone)                                        Recipient (phone)
-     │                                                         ▲
-     ▼                                                         │ gift link
- ┌──────────────┐   ┌─────────────────────────────────────┐   ┌──┴──────────────┐
- │ Sender app   │──▶│ Agent backend                        │   │ Gift Player     │
- │ interview,   │   │  1 Interviewer  → Gift Brief         │   │ (shared runtime)│
- │ storyboard,  │◀──│  2 Concept + Feasibility → Storyboard│   │  + gift bundle  │
- │ preview,     │   │  3 Build agent  → Gift bundle        │   │  + manifest     │
- │ edit link    │   │  4 Verifier     → report             │   │  + media        │
- └──────────────┘   │  5 Publisher    → live links         │   └──▲──────────────┘
-                    └──────┬───────────────┬───────────────┘      │ unlock (server-side)
-                           │               │                 ┌────┴────────────┐
-                    ┌──────▼─────┐  ┌──────▼──────┐          │ Gift API        │
-                    │ Library    │  │ Build       │          │ unlock, content,│
-                    │ bases,     │  │ workers     │          │ edits, reveal   │
-                    │ techniques,│  │ (sandbox +  │          └────┬────────────┘
-                    │ docs (RAG) │  │ headless    │               │
-                    └────────────┘  │ browser)    │       ┌───────▼────────┐
-                                    └─────────────┘       │ DB + object    │
-                                                          │ storage        │
-                                                          └────────────────┘
+ Sender (phone)                                                     Recipient (phone)
+   │ HTTP actions                ▲ SSE events                               ▲ gift link
+   ▼                             │                                          │
+ ┌──────────────────────────────────────────────┐                 ┌─────────┴────────────┐
+ │ API process (FastAPI)                         │                 │ Gift Player          │
+ │  • intake state machine      (built)          │                 │ runs in the browser: │
+ │  • concept state machine     (built)          │                 │ React + R3F + kit    │
+ │  • recipient API: lock, content, edits (planned)                │ + scene description  │
+ └──────────┬───────────────────────────────────┘                 └─────────▲────────────┘
+            │  same transaction: state change + job                         │ files + manifest
+            ▼                                                               │ (after unlock)
+ ┌──────────────────────────────────────────────┐   ┌──────────────────────┴──────────────┐
+ │ Postgres: data · per-gift events · job queue │──▶│ Workers (separate, scaled on load)   │
+ │ (LISTEN/NOTIFY wakes SSE streams and workers)│◀──│  • concept worker  (built)            │
+ └──────────────────────────────────────────────┘   │  • build worker    (planned, M3)      │
+                                                    │  • deploy worker   (planned, M0)      │
+                                                    └───────────────────────────────────────┘
 ```
 
-**The main ideas:**
-1. **Cheap until accepted.** Interview, concepts and refinement work on data and storyboard cards. The expensive build happens once.
-2. **Objects are memory, experiences are fresh.** Reusable parts come from the base library and are derived into something new; the story, flow, style and signature moment are made fresh every time.
-3. **Content is separate from code.** Personal content lives in the gift's manifest and media, never in its code. This makes edits instant and privacy enforceable.
-4. **The agent decides, code carries out risky actions.** Building happens in a sandbox; publishing is a fixed tool.
-5. **Verify everything, then show the sender.**
+**The main ideas**
+1. **Cheap until accepted.** Interview, concepts and refinement work on data. The expensive build happens once.
+2. **Code decides, the model writes.** Every stage is a harness: code owns the control flow, the rules and the
+   checks; the model fills small, checkable pieces. This is why modest (free) models work.
+3. **Harnesses heal and improve.** Every run repairs itself (validators → corrections); every run also leaves
+   signals that make the harness better over time, through a gated change protocol (§8).
+4. **Reuse the parts, keep the experience fresh.** Components come from a growing scene kit; the composition,
+   story flow, camera, style and signature moment are new for every gift.
+5. **Content is separate from code.** Personal content lives only in the manifest and media, never in code or the
+   kit. Edits are instant; privacy is enforceable.
+6. **The agent decides, fixed tools carry out risky actions.** Building happens in a sandbox; publishing is a
+   deterministic job.
+7. **Verify everything, then show the sender.**
+
+**Scope for now: English only.** Indian-language work (Manglish/Hinglish/Tamil interviews and concept text, and
+Indian-script rendering) is **deferred, not dropped**, until models that handle these languages are available to
+us. The language plumbing stays (a language field, texts per language), but isn't extended.
 
 ---
 
@@ -43,297 +54,287 @@
 
 | Layer | Choice |
 |---|---|
-| Frontend framework (everything) | **React** + TypeScript + Vite |
-| 3D | **React Three Fiber** + **drei** (on Three.js); the **only** 3D engine |
-| Effects | @react-three/postprocessing |
-| Physics (optional) | @react-three/rapier |
-| Animation timing | GSAP |
-| 2D animation | Lottie |
-| Audio | Howler.js |
-| UI / overlays | React + Tailwind |
-| Backend API | Hono (TypeScript), deployable to Vercel or Cloudflare |
-| Database | Postgres + **pgvector** (library search) |
-| Object storage | Vercel Blob or Cloudflare R2 (S3-compatible interface) |
-| Build workers | Containers with Node, a headless Chromium and the pinned toolchain (Vercel functions are too short-lived for builds) |
-| Job queue | Postgres-backed job table to start; a managed queue later |
+| Backend | **Python 3.12**, FastAPI, asyncpg. **No agent frameworks**: the agents are plain Python (built) |
+| Database | Postgres; **plain SQL** everywhere: numbered forward-only migrations (`migrations/`), a generated `schema.sql` snapshot, named queries in `core/db/queries/*.sql` (built) |
+| Job queue | Postgres table: `FOR UPDATE SKIP LOCKED` claims, leases, retries with backoff, `LISTEN/NOTIFY` wake-up + a 10s safety poll (built) |
+| Sender ↔ server | HTTP actions + **SSE** for everything the server pushes (built) |
+| Sender app | static HTML served by FastAPI, **for testing only** (built) |
+| Models | behind one adapter (`core/llm`); per-model rate limiter counting requests **and tokens** per minute (built). See §2.1 |
+| Gift Player | React + TypeScript + Vite; **React Three Fiber + drei** (the only 3D engine), GSAP, Howler; pinned versions (planned, M0) |
+| Build sandbox | Docker containers with Node, the pinned toolchain and headless Chromium (Playwright) (planned, M3) |
+| Object storage | local directory in development; S3-compatible (e.g. R2) later (built for local) |
+| Hosting | container hosting for the API and workers (WebSockets aren't used, but long-running workers and SSE rule out serverless); gift files on object storage + CDN (open question) |
 
-**Version pinning:** the Gift Player runtime pins exact versions of every library. All gifts build against the same pinned set; upgrading is a deliberate migration, tested against existing gifts.
+### 2.1 Models (free tiers for now)
+
+| Role | Model | Why |
+|---|---|---|
+| Interviewer | Gemini `gemini-3.1-flash-lite` | locked 2026-11-22: warm questions, good follow-ups, ~2s; free tier 15/min, 500/day |
+| Concept generator, refiner | Groq `openai/gpt-oss-120b` | strongest free option for English; 30/min, 8K tokens/min, 200K tokens/day |
+| Faithfulness judge | Groq `openai/gpt-oss-20b` | a different model from the generator (no self-grading); own limits |
+| Concept planner | Groq `qwen/qwen3.8-27b` | own limits |
+
+Each role uses a different model so each gets its own free-tier budget (about 15–20 concept rounds a day).
+Switching to paid models is a settings change. **Free tiers aren't for real senders:** several train on prompts and
+their limits don't fit a product; a paid tier is required before any real user.
 
 ---
 
 ## 3. Data model
 
-### 3.1 Gift Brief (from the interview)
+### 3.1 Intake (built)
+- `gifts`: one row per gift: session hash, stage (`intake → concepts → building → published`), basics (sender,
+  recipient, nickname, relationship, occasion, language), each stage's state-machine state (JSONB), a busy lease.
+- `answers`: every question and answer **word for word**, in order, with `tapped` / `skipped` flags.
+- `facts`: short labels pointing at an answer or a photo (`specific`, `emotional` flags). The raw answer is the
+  source of truth; facts are an index.
+- `uploads`: photos (metadata, including GPS, removed from stored copies), caption, linked memory, date taken.
+- `events`: the per-gift stream the SSE endpoint replays and follows; `idempotency_keys`: applied actions.
 
-```ts
-type GiftBrief = {
-  id: string
-  occasion: "birthday" | "anniversary" | "proposal" | "apology" | "congrats" | "other"
-  relationship: string                    // partner, mother, friend…
-  tone: string[]                          // romantic, funny, warm…
-  recipient: { name: string; nickname?: string }
-  languages: { primary: string; scriptPreference: "native" | "as-typed" }
-  reveal: { at?: string; lock?: { kind: "none" | "password" | "question"; question?: string;
-            answers?: string[] } }
-  media: { id: string; kind: "photo" | "voice"; takenAt?: string; place?: string;
-           story?: Fact }[]
-  memories: { id: string; title: Fact; place?: Fact; detail?: Fact }[]
-  insideJokes: Fact[]
-  favourites: Record<string, Fact>
-  vibe: { mood: string; setting?: string }
-  message?: Fact
-  avoid: Fact[]
-}
-type Fact = { value: string; lang: string; source: SourceRef }   // every fact knows its origin
-type SourceRef = { kind: "answer" | "voice" | "photo" | "draft-accepted"; ref: string }
-```
+### 3.2 Concepts (built)
+- `concepts`: every version of every concept: round, slot, version, parent, structure, the concept JSON, check
+  results, the sender's request that produced it, status (`proposed / chosen / superseded / accepted`).
+- `jobs`: the queue (`queued / running / done / failed`, attempts, lease, last error). Payloads carry ids only.
+- A **concept** (`concepts/schemas.py`): title, structure (journey / explore / grows), emotional core, logline, art
+  style, palette, music mood, 3–6 scenes. Each scene: what happens, the recipient's interaction, the answers and
+  photos it uses, the exact on-screen lines, whether it's the signature moment, and its **parts**, each with a
+  catalogue capability and a 🟢 / 🟡 / 🔴 rating (🔴 always with an alternative that keeps the emotional core).
 
-### 3.2 Concept and storyboard
-
-```ts
-type Concept = {
-  id: string; version: number; parentVersion?: number
-  title: string; summary: string
-  emotionalCore: string                  // e.g. "a journey of discovery through our memories"
-  style: StyleSpec
-  scenes: SceneCard[]
-  feasibility: { part: string; status: "green" | "yellow" | "red"; note: string;
-                 alternative?: string }[]
-  estimate: { buildMinutes: number; customParts: number }
-}
-type SceneCard = {
-  id: string; title: string; whatHappens: string
-  uses: { contentRefs: string[]; baseCandidates: string[] }   // brief facts + library hits
-  preview: { image: string }               // composited from base thumbnails; generated only if custom
-  signatureMoment?: boolean
-}
-type StyleSpec = { artStyle: string; palette: string[]; lighting: string; fonts: string[];
-                   motion: string; fx: string; seed: number }
-```
-
-### 3.3 Gift bundle and manifest (what the build produces)
-
+### 3.3 Gift package (planned, M0)
 ```
 gift/<giftId>/
-  bundle/            compiled scene code (ES modules); imports the shared runtime; NO personal content
-  manifest.json      structure + editable content + reveal settings  (private until unlocked)
-  media/             photos, voice (private until unlocked)
-  public.json        what the link may show before unlocking: preview image, title, lock question
-  report.json        verification results
+  player/          a pinned, frozen build of the Gift Player (self-contained per gift: a later player change can't
+                   break a published gift)
+  scene.json       the scene description (§4.3): kit components, composition, camera, interactions, theme;
+                   references texts and media by id; NO personal content
+  manifest.json    editables (texts with limits and sources), media slots, audio (private until unlocked)
+  media/           photos, audio (private until unlocked; signed URLs)
+  public.json      what the link shows before unlocking: title, preview image, lock question
+  report.json      verifier results
 ```
-
-```ts
-type Manifest = {
-  giftId: string; runtimeVersion: string; bundleEntry: string
-  theme: StyleSpec
-  scenes: { id: string; module: string; props: Record<string, unknown> }[]
-  editables: Editable[]                    // what the sender may change after publishing
-  media: { id: string; url: string; slot: string }[]
-  audio?: { music?: string; voiceNote?: string }
-}
-type Editable = {
-  id: string                               // e.g. "scene2.shell1.caption"
-  kind: "short-text" | "long-text" | "lock" | "datetime" | "photo-slot"
-  value: string; lang: string
-  constraints: { maxChars?: number; maxLines?: number; box?: { w: number; h: number } }
-  source: SourceRef                        // faithfulness: where the original value came from
-}
 ```
-
-Scene code reads content **only** through the runtime: `useEditable("scene2.shell1.caption")`, `useMedia("slot-3")`. The verifier rejects a bundle whose code contains personal strings from the brief.
-
-### 3.4 Library entries
-
-```ts
-type LibraryEntry = {
-  id: string; kind: "object" | "environment" | "effect" | "interaction" | "technique"
-  name: string; description: string; tags: string[]
-  code: string                             // path to working source
-  params: JsonSchema                       // settings it already supports
-  screenshots: string[]                    // several angles / states
-  perf: { triangles: number; drawCalls: number; fpsMidPhone: number; kb: number }
-  styleCompat: string[]                    // art styles it supports
-  parentId?: string                        // variant of another base
-  embeddings: { text: number[]; image: number[] }
-  stats: { uses: number; firstTryPass: number; lastUsed: string }
-  status: "seed" | "approved" | "candidate" | "retired"
-}
+Editable = { id, kind: short-text | long-text | lock | datetime | photo-slot, value,
+             constraints: { maxChars, maxLines, box }, source: answer | concept | drafted }
 ```
+Scenes read content only through the runtime: `useEditable("train.line1")`, `useMedia("photo-1")`. The sign-off
+and main message are **drafted by the model** at build time and stored as editables the sender can change.
 
-Library entries **never** contain personal content. A new part is stripped of personal content and reviewed before it can become `approved`.
+### 3.4 Scene kit entries (planned)
+```
+KitEntry = { id, version (immutable), kind: environment | prop | effect | text_style | camera | interaction
+             | transition, scope: general | gift-specific, params (JSON Schema), description, thumbnail,
+             test scene, perf { fpsMidPhone, kb, drawCalls }, licence, provenance { createdBy, fromGift },
+             stats { uses, passRate }, status: draft | candidate | stable | deprecated }
+```
+Kit entries never contain personal content. Published gifts pin the kit versions they used.
 
 ---
 
 ## 4. The stages
 
-### 4.1 Interviewer → Gift Brief
+### 4.1 Intake (built)
+State machine: `basics → interview ⟲ → checkpoint → photos + captions → avoid → done`.
+- **Basics:** a fixed card, no model.
+- **Interview:** a flat list of topics; each topic is an opening question (2–4 tap options) plus at most 2 open
+  follow-ups (never options). A tapped answer is only a category, so it always gets a follow-up. Topic sets
+  depend on the relationship (how you met vs. childhood) and the occasion (an apology requires "what you want them
+  to know"). "What you love about them" is required unless skipped.
+- **Coverage:** rich details (specific or emotional, never from a tap) in 2 topics, 3 topics touched, required
+  topics done. Then the **checkpoint**: "share more" (2 more topics) or "see ideas", offered only at a topic
+  boundary.
+- **Photos** come after the interview: up to 15 (zero is fine), each captioned or linked to a told memory.
+  Vision-based suggestions are planned.
+- **Code-enforced rules:** allowed moves, no "we/us" words, one question, no near-duplicate questions; a broken
+  rule is regenerated with a correction (up to 3 attempts), then a safe move is forced.
+- **Concurrency:** an action locks the gift without waiting; a model call never holds a database connection (a
+  busy lease covers it); answers name the prompt they answer; idempotency keys make retries safe.
+- Planned: voice answers, vision suggestions for photos, HEIC photos.
 
-- A conversational agent with a fixed question plan (quick or deep path), plus **follow-ups** generated from earlier answers.
-- Tappable answers where possible, free text or voice otherwise.
-- **Voice:** speech-to-text that supports Indian languages, then extraction into `Fact`s.
-- **Photos:** EXIF (date, place) and a vision pass (who appears often, setting, mood, quality) to pick the best photos and suggest which ones to ask about.
-- **Output:** a schema-validated `GiftBrief`. Every fact carries its `source`.
-- **Model:** a fast, cheap model; vision for photos.
+### 4.2 Concepts and feasibility (built)
+State machine: `target → vibe → generating → presenting ⟲ → refining ⟲ → accepted`.
+- **Target:** phone + computer (phone-first) or computer only (richer; phones see a "open on a computer" page).
+  The sender sees the difference before choosing.
+- **Vibe:** tap one mood, or "you choose".
+- **Generating** (in the concept worker): the **plan strategy** (locked 2026-11-23): a planner gives each of the 3
+  structures its own signature memory, lead memories and angle (code validates the plan; a code fallback exists);
+  then the 3 concepts generate **in parallel** and each card is pushed to the sender as soon as it's ready.
+- **Checks per concept:** code checks (answer and photo references exist, 3–6 scenes, one signature moment,
+  ratings no greener than the catalogue, every 🔴 has an alternative, the signature follows the plan) and a
+  **faithfulness judge** that knows the difference between staging (lanterns, props, a glowing path: allowed) and
+  invented facts (a trip that didn't happen, a quote never given: not allowed). Problems go back once as a repair;
+  replies that don't match the schema go back once with their validation errors; a judge that fails keeps the
+  concept, marked unchecked.
+- **Presenting:** choose one, or "show me different ideas" (3 rounds in total).
+- **Refining:** tap tweaks or free text; each creates a new version (the sender can go back to any version). A
+  conflicting request is explained instead of applied. What the sender says while refining counts as their own
+  words (new memories in it are facts). Up to 10 refinements.
+- **Accepted:** the version is frozen, the stage becomes `building`, and a `build` job is queued in the same
+  transaction.
 
-### 4.2 Concepts, feasibility and refinement → accepted storyboard
+### 4.3 Builder (planned, M3): hybrid, spec-first
+The builder is a separate worker, scaled on its own, that may grow sub-agents. It turns an accepted concept into a
+gift package.
 
-1. **Retrieve:** search the library with the brief's main ideas (memories, places, objects, mood) and any reference images (image embeddings).
-2. **Propose:** 2–3 concepts, each with an emotional core, a style spec and scene cards. Or, if the sender brings an idea, turn it into a concept.
-3. **Feasibility:** classify each part against the **capability catalogue** (the library plus known limits): 🟢 / 🟡 / 🔴. For 🔴, propose an alternative that keeps the emotional core. Checks cover technical, phone performance, assets, copyright, capability and safety.
-4. **Previews:** compose scene card images from base thumbnails plus the sender's own items (photos, names in the chosen script). Generate an image only for 🟡 parts.
-5. **Refine:** each sender message produces a new concept version (diff applied, only changed parts re-checked). Conflicts are pointed out. Turns are capped.
-6. **Accept:** the concept version is frozen, and the build is queued.
+**Inputs** (the job carries only `gift_id` and `concept_id`): the accepted concept, the target and vibe, the brief
+(answers word for word, facts, what to leave out), photos and captions (later; the first version is photo-free),
+the refinement history, and on our side the player and its contract, the manifest schema, the kit and its
+catalogue.
 
-**Model:** a strong reasoning model for concepts and feasibility; cheap for previews and diffs.
+**Hybrid approach.** Generating whole 3D code per gift is unreliable and far too expensive for our token budgets;
+a fixed component vocabulary alone would make gifts converge. So:
+- The **Director** (a model) writes a **scene description** (JSON) that composes kit components: environments,
+  props, effects, text styles, camera paths, interactions, transitions, theme, timing. It also drafts the sign-off
+  and main message. It selects components; it doesn't modify them.
+- Where the kit lacks something (a 🟡 part), the **Author** (a model) writes **one new component** against a
+  template, tested in the sandbox. Creativity isn't limited to the kit: the kit grows.
+- The player renders the description. A gift is mostly data on a frozen player version.
 
-### 4.3 Build agent → gift bundle
-
-Runs on a **build worker**, in a **sandbox** with the pinned runtime, a project template and these tools:
-
-| Tool | Purpose |
-|---|---|
-| `search_bases(query, image?)` | Find objects, environments, effects, interactions |
-| `get_base(id)` | Fetch a base's code, params and screenshots |
-| `search_techniques(query)` | Proven patterns: shaders, particles, camera rigs, text effects, interactions, performance tricks |
-| `search_docs(query)` | Docs, type definitions and examples for the **pinned** library versions |
-| `read_file` / `write_file` / `edit_file` | Only inside the gift workspace |
-| `typecheck_and_build()` | TypeScript and Vite build; errors returned |
-| `render(scene?, device?)` | Headless browser: screenshots, console errors, fps, timings |
-| `check_scene(sceneId)` | Vision comparison against the storyboard card, plus content checks |
-
-**Loop:**
+**Loop**
 ```
-plan:    accepted storyboard → build plan
-         (per part: reuse-as-is | derive-from-base | create-new; plus the fresh experience code)
-for each part:
-   reuse/derive → adapt params → code edits → new sub-parts (from techniques)
-   create-new   → from techniques + docs
-write the experience layer: scene flow, transitions, camera choreography, signature moment,
-                            style application, reading all content via useEditable / useMedia
-verify loop (max N rounds):
-   typecheck_and_build → render on phone + desktop profiles → check every scene
-   → fix the failures
-pass → package bundle + manifest + editables → preview for the sender
-fail → simplify the failing part (keep its core) or swap in the nearest base
-       → if the experience changes, ask the sender to approve the fallback
+concept ─► Director: scene description (+ sign-off, main message)
+        ─► Author: new components the description needs (draft scope)
+        ─► validate: schema, components exist, text limits, every text traces to the brief or concept,
+                     no personal strings in component code
+        ─► render in the sandbox: headless browser, phone + desktop profiles → screenshots, fps, errors
+        ─► a critic groups the findings into one clean summary (by objective) → targeted repair of only the
+           failing scene or component
+        ─► fallback ladder: a custom component that keeps failing is replaced by the nearest stable kit
+           component that keeps the part's emotional core
+        ─► package (§3.3) → preview for the sender
 ```
 
-**Model:** the strongest coding model for writing and fixing; a vision model for checks. Limits on rounds, tokens and cost per gift.
+**Kit growth (careful upsert).** `draft` (this gift only) → `candidate` (generic and parameterised, not a
+near-duplicate, with description, params, thumbnail and test scene; leakage-checked) → `stable` (used in N gifts
+without failures and survives the regression evals) → `deprecated`. Versions are immutable; gifts pin them;
+provenance and usage stats are recorded. Seeding: a hand-built starter kit, enough for the M0 gift.
 
-### 4.4 Verifier (also used after edits)
-
+### 4.4 Verifier (planned)
 | Check | How |
 |---|---|
-| Builds and loads | Typecheck, build, no console errors |
-| Every scene plays in order | Scripted run through scenes and interactions |
-| Content present and readable | All editables rendered, not cut off, correct script shaping |
-| Faithfulness | Every content value traces to the brief or storyboard; **no personal strings in the code** |
-| Storyboard match | Vision model compares each scene screenshot with its card |
-| Phone performance | fps and load time on a mid-range phone profile (CPU and GPU throttling, 4G) |
-| Quality | Vision model scores polish and fit with the vibe (advisory; operator review early on) |
-| Variety | Image-embedding similarity with recent gifts; above a threshold, flag it |
+| Loads, plays in order | headless run through every scene and interaction; no console errors |
+| Texts fit | every editable rendered, not cut off on a 360px-wide phone |
+| Faithfulness | every text traces to the brief or concept; no personal strings in code or kit |
+| Storyboard match | screenshots vs. the concept's scenes (vision model, advisory) |
+| Phone performance | fps and load size on a mid-range phone profile (CPU/GPU throttling, 4G) |
+| Variety | similarity with recent gifts; flagged above a threshold |
 
-### 4.5 Library growth
-
-After a successful build, each **created** or **derived** part is a candidate:
-1. Strip personal content; generalise names and params.
-2. Check it's reusable and not a duplicate (embedding similarity with existing entries).
-3. Re-verify it alone, in several art styles if it claims to support them.
-4. Operator approval (early on) → `approved`; otherwise `candidate`, then discarded.
-5. Derived entries keep `parentId`. Usage and pass-rate stats drive pruning.
-
-**Cold start:** before launch, seed about 30–50 bases by hand and by running the build agent on synthetic briefs. Keep only the approved results.
-
-### 4.6 Publisher → live links
-
-A fixed, deterministic tool, called only after the sender approves:
+### 4.5 Publisher (planned, M0)
+A deterministic job (deploy worker), run only after the sender approves:
 ```
-upload bundle + manifest + media to object storage (private paths)
-register the gift: id, edit-key hash, lock settings, reveal time, public.json
+copy the player build, scene description, manifest and media to storage (private paths)
+register the gift: link code, edit-key hash, lock settings (hashed answers), reveal time, public.json
 generate the link preview image
 smoke-test the LIVE link: loads, unlock works, phone layout OK
-pass → return gift link + private edit link
-fail → retry; on repeated failure roll back and alert; the sender never gets a broken link
+pass → gift link + private edit link · fail → retry, then roll back and alert (never a broken link)
 ```
 
 ---
 
-## 5. Hosting and the Gift API
+## 5. Runtime: how a gift runs
+Building happens on our servers once; rendering happens entirely in the recipient's browser. The server never
+renders 3D: it serves files and guards personal content.
 
-**One platform deployment** (the sender app, the Gift Player runtime and the Gift API) is deployed rarely. **Each gift is published as files plus a database record**, with no per-gift platform deployment. This avoids deployment limits and retention rules, and makes edits instant.
+1. `GET /g/<code>`: a small page with `public.json` only (title, preview image, lock question). Link previews in
+   chat apps read this.
+2. The lock screen appears quickly; the player and scene description (no personal content) download in the
+   background, so the reveal is instant.
+3. `POST /api/g/<code>/unlock`: the server checks the answer (normalised, alternatives allowed, **rate-limited**)
+   and the reveal time; returns a short-lived token. The unlock tap also unlocks audio playback on phones.
+4. `GET /api/g/<code>/content` with the token: the manifest and **signed media URLs** (minutes).
+5. The player renders: React mounts, R3F creates the canvas, three.js draws on the device's GPU. A quality level
+   is picked from the device and adjusted by an fps watchdog (≥ 30 fps on a mid-range phone). Devices without
+   WebGL get a simple 2D story version.
 
-| Endpoint | Purpose |
+Budgets: lock screen visible < 2s on 4G; whole gift ~3–5 MB, streamed; ≥ 30 fps mid-range phone, 60 desktop.
+The sender's preview and the edit page use the same player (with the sender's token).
+
+| Endpoint (planned) | Purpose |
 |---|---|
-| `GET /g/:id` | The gift page: the runtime, plus `public.json` only (preview, lock screen) |
-| `POST /api/g/:id/unlock` | Checks the answer (normalised, alternatives allowed), **rate-limited**. Returns a short-lived token. |
-| `GET /api/g/:id/content` | With a valid token, and after the reveal time: the manifest and **signed media URLs** |
-| `GET /edit/:id?key=…` | Sender edit page (key checked against its hash) |
-| `PATCH /api/g/:id/editables` | Validated edits: constraints, safety and language checks; saved immediately; async re-verification |
-| `DELETE /api/g/:id` | The sender deletes the gift and all its media |
-
-- **Server-side lock:** nothing personal reaches the browser before unlocking.
-- **Reveal time:** enforced by the server, not only by the page.
-- **Links:** an unguessable code (`/g/x7k2p9q4`); a personal subdomain is an open question.
-- **The edit page** renders a live preview and measures text fit in the browser before saving; the server also validates length and line limits.
+| `GET /g/:code` | the gift page: player + `public.json` only |
+| `POST /api/g/:code/unlock` | checks the answer, rate-limited; returns a short-lived token |
+| `GET /api/g/:code/content` | with a valid token, after the reveal time: manifest + signed media URLs |
+| `GET /edit/:code?key=…` | the sender's edit page (key checked against its hash) |
+| `PATCH /api/g/:code/editables` | validated edits (limits, safety); live immediately |
+| `DELETE /api/g/:code` | the sender deletes the gift and its media |
 
 ---
 
-## 6. Languages and text rendering
-
-- **Input:** speech-to-text and text understanding for English and Indian languages, including **Latin-script typing** (Manglish, Hinglish). Transliteration to the native script is offered, never forced.
-- **Writing help:** "help me write it" drafts directly in the chosen language and register, not translated from English.
-- **Rendering (important):** Indian scripts need proper shaping (joined letters, vowel signs). Many WebGL text libraries draw glyphs without full complex-script shaping, which can break Malayalam or Hindi. **Design rule: Indian-script text is laid out by the browser**, as HTML/CSS overlays positioned in the scene (drei `<Html>`), or drawn to a canvas texture by the browser and placed in 3D. SDF 3D text is used only for scripts confirmed to render correctly. *(To verify early in M0, with each target script.)*
-- **Fonts:** Noto families for each script, **subset per gift** to the characters actually used, to keep downloads small.
-- **Verifier:** screenshots of each script are checked for broken shaping; in early phases a native speaker reviews samples.
-- **Editables** carry a `lang`, so edits keep the right font and checks.
+## 6. Languages (deferred)
+English only for now (§1). When languages come back, the rules from draft 1 still apply: Latin-script typing
+(Manglish, Hinglish) must be understood; drafts are written natively, not translated; **Indian-script text is laid
+out by the browser** (HTML overlays or canvas textures), never by WebGL text libraries until verified; fonts are
+subset per gift; native speakers review samples.
 
 ---
 
 ## 7. Privacy, safety and copyright
-
-- Media stored encrypted at rest, private paths, served only through signed URLs after unlock.
-- **No cross-gift reuse:** personal content never enters code, the library or another gift.
-- Sender deletion removes the bundle, manifest, media and records.
-- **Safety checks** at the interview, the concept and the build: no explicit, harassing, impersonating or hateful content; extra care around minors; a report link on every gift.
-- **Copyright:** licence-free music and assets only; requests for copyrighted songs or characters get an alternative (for example, the sender records themselves singing).
+- Personal content never enters code, the kit, prompts, lessons or another gift (enforced by the leakage check,
+  §8).
+- Photos: all metadata (including GPS) removed from stored copies. Media private, served by signed URLs after
+  unlock.
+- Sender deletion removes the package, manifest, media and records.
+- **Free-tier models may train on prompts:** only fictional data is sent while we're on free tiers; real senders
+  require paid tiers.
+- Safety checks at the interview, the concept and the build; a report link on every gift.
+- Copyright: licence-free music and assets only; a copyrighted song becomes its name plus a "play it" link, or a
+  similar original track.
 - Compliance with India's DPDP Act (consent, purpose limits, deletion).
 
 ---
 
-## 8. Observability and evals
+## 8. Harnesses that heal and improve
+All three stages are harnesses: intake and concepts are **constrained** (the code decides almost everything);
+the builder is **open-ended** (tools, sandbox, long loops). All follow the same three loops, adapted from the
+research in [harness-papers.md](research/harness-papers.md):
 
-- **Tracing:** every agent step, tool call, model, tokens, cost and duration, per gift.
-- **Eval suites:**
-  - **Interview extraction:** synthetic interviews (including mixed-language and voice) → expected briefs.
-  - **Feasibility:** a set of sender ideas with expected classifications and core-preserving alternatives.
-  - **Build:** a fixed set of synthetic briefs and storyboards, rebuilt on every agent or library change, measuring first-try pass rate, fix rounds, faithfulness, storyboard match, fps, cost and time.
-  - **Variety:** pairwise similarity across the build suite.
-  - **Ablations:** with and without the base library, techniques RAG and the vision check.
-- **Human review:** an operator sees every gift in the private beta.
+1. **Within a run (self-healing)** (built for intake and concepts): validators → precise corrections → targeted
+   repair → fallbacks that keep the core.
+2. **Across runs (signals)** (planned): every rule break, repair, fallback, judge finding and sender signal (skips,
+   re-dos, tweaks, which ideas get picked) is recorded in `harness_events` and summarised in a harness-health
+   report (which rules break most, which repairs fail, which rules or lines never help).
+3. **Across harness versions (the change protocol)** (planned):
+   - every change is **atomic and tagged** (component: prompt line, validator rule, topic set, kit component,
+     lesson; plus its hypothesis), recorded in an edit history with its measured effect
+   - a **leakage check** rejects changes containing persona or sender details
+   - evals run on **practice personas** with repeats; the **noise band** is measured first by repeating the
+     unchanged harness, and gains inside it don't count
+   - **acceptance gates:** no objective gets worse beyond the noise band; extra tokens must be justified by the gain
+   - confirmed on **held-out personas**, then **approved by a human** (until the gates are trusted)
+   - a **pruner** periodically removes rules, lessons and prompt lines that never showed a gain
+
+**Objectives, kept separate and never averaged:** faithfulness · variety (within and across gifts) · feel and
+quality (human ranking) · phone performance · cost (tokens, time) · sender behaviour.
+
+**Evals today:** fictional personas (`evals/personas/`) and briefs (`evals/briefs/`); the concept-diversity runner
+(`evals/runners/concept_diversity.py`: memory overlap, distinct peaks, inventions, issues, timing, calls, blind
+sets for human ranking). Planned: an intake runner, more personas split into practice and held-out sets, build
+golden gifts.
 
 ---
 
 ## 9. Milestones
 
-| # | Milestone | Proves |
+| # | Milestone | Status |
 |---|---|---|
-| **M0** | Gift Player runtime, **one hand-made gift**, publishing, server-side lock, reveal time, **edit link for texts**, Indian-script rendering test | The foundation: a working link the sender can edit |
-| **M1** | Interview (quick and deep path, voice, photos, languages) → Gift Brief | Non-technical input becomes structured, faithful data |
-| **M2** | Concepts, feasibility, storyboard cards, refinement → accepted concept | The cheap stage works and keeps the sender's intent |
-| **M3** | Build agent v1 (creating from scratch with techniques and docs RAG) and the verifier | The agent can build verified gifts |
-| **M4** | Base library: seeding, search, derive, growth rules | Reuse improves pass rate, cost and time (measured) |
-| **M5** | Variety measures, styles, polish, multilingual quality | Gifts stay distinct and native-language gifts feel natural |
-| **M6** | Private beta: friends and family, operator review of every gift | Real senders, real recipients |
+| **Intake** | state machine, topic sets, photos + captions, concurrency safety, tests | **built** (voice, photo vision, HEIC planned) |
+| **Concepts** | target, vibe, plan strategy, feasibility checks, judge, refinement, accept → build job | **built** (own-idea input, cross-gift variety planned) |
+| **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | next |
+| **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | next |
+| **M3** | Builder v1: Director + Author, sandbox, verifier, critic + targeted repair, fallback ladder | after M0 |
+| **M4** | Kit growth: candidate/stable promotion, provenance, pinning, pruning | after M3 |
+| **M5** | Variety measures, styles, polish; photos in gifts; languages (when models allow) | later |
+| **M6** | Private beta (paid models): real senders, operator review of every gift | later |
 
 ---
 
 ## 10. Open questions
-
 1. Link format: a code path, a personal subdomain, or both
 2. Gift lifetime: forever or a set period
-3. Hosting: Vercel (Pro for a product) or Cloudflare
-4. Speech-to-text and language providers that do Indian languages well (to evaluate)
-5. Which agent framework runs the build loop (for example the Claude Agent SDK, or our own loop)
-6. Where build workers run (a container platform or our own server)
-7. The first art styles and seed bases
-8. How much operator review is required before a gift is sent, in the beta
+3. Hosting for the API and workers (container platform) and for gift files (object storage + CDN)
+4. The scene description format: designed before M0 code
+5. The first art styles and the seed kit's contents
+6. Lock types for M0: question with answers, password, none
+7. Devices for the capability probes
+8. Music: a small royalty-free set picked by mood (source to decide)
+9. How much operator review is required before a gift is sent, in the beta
+10. When to move to paid models (required before real senders)

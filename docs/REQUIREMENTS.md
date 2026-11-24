@@ -1,6 +1,8 @@
 # Yaadein — Requirements
 
-*Draft 1 · 2026-11-22 · Status: for review*
+*Draft 2 · 2026-11-25 · Status: for review · Design: [DESIGN.md](DESIGN.md)*
+
+> **For now: English only.** Indian-language requirements (§1 goal 5, FR-45 to FR-50) are **deferred, not dropped**, until models that handle these languages are available. They stay in this document for later.
 
 Yaadein ("memories" in Hindi) turns a person's memories into a personal, interactive 3D web experience: a gift that a sender shares as a private link. An AI agent does the design and building. The sender only answers simple questions, approves a plan, and sends the link.
 
@@ -12,7 +14,7 @@ Yaadein ("memories" in Hindi) turns a person's memories into a personal, interac
 2. The result feels **made for one person**: built from their story, not a template.
 3. The sender gets a **working, private link** to send, and can **edit the texts** after it's live.
 4. Gifts work well on **phones**, including mid-range Android, opened from WhatsApp.
-5. Senders can express themselves **in their own language**.
+5. Senders can express themselves **in their own language** *(deferred: English only for now)*.
 
 ## 2. Scope
 
@@ -40,24 +42,25 @@ Yaadein ("memories" in Hindi) turns a person's memories into a personal, interac
 ### 4.1 Collecting the sender's input
 
 - **FR-1** The sender is guided by a **chat-like interview**: one question at a time, with tappable answers. No free-form prompt is required at any point.
-- **FR-2 Basics (required):** occasion, the recipient's name and what the sender calls them, the relationship, and when the gift should open (now, or a date and time).
-- **FR-3 Media (optional):** the sender may add photos. Every gift must also work fully **without photos**.
-- **FR-4** For uploaded photos, the system may read the dates and places in their metadata, pick the best photos, and ask one optional question per important photo ("What's the story behind this one?").
-- **FR-5 Memories (optional, skippable one by one):** how they met, a favourite memory, a meaningful place, inside jokes, the recipient's favourite things, what the sender loves about them.
+- **FR-2 Basics (required):** the sender's name, the recipient's name and what the sender calls them, the relationship, and the occasion. When the gift opens (reveal time) is asked at publishing (FR-9).
+- **FR-3 Media (optional):** **after the interview**, the sender may add up to 15 photos (zero is fine). Every gift must also work fully **without photos**.
+- **FR-4** The sender **captions each photo** or links it to a memory they already told (the system may suggest the match). The date is read from the photo's metadata; all metadata, including location, is removed from stored copies.
+- **FR-5 Memories (skippable one by one):** topics depend on the relationship and the occasion: how they met (or a childhood memory, for family), a favourite memory, a meaningful place, inside jokes, the recipient's favourite things, shared routines, and **what the sender loves about them (required unless skipped)**. Occasions add their own topics (an apology requires what the sender wants them to know).
 - **FR-6** Every text answer can be given **by voice** instead. Voice is transcribed, and the details are extracted.
-- **FR-7 Vibe:** chosen by tapping small animated previews (for example dreamy, playful, elegant, nostalgic), optionally with a setting (night sky, beach, garden, city, room).
-- **FR-8 Main message:** typed, spoken, or **"help me write it"**. The system drafts options from the sender's memories, and the sender picks and edits one.
-- **FR-9 Reveal:** no lock, a password, or a **personal question** only the recipient can answer.
+- **FR-7 Vibe:** chosen **at the start of the idea stage** by tapping a mood (for example dreamy, playful, elegant, nostalgic, cozy), or "you choose".
+- **FR-8 Main message and sign-off:** **drafted by the system at build time** from the sender's memories and the accepted idea, and stored as editable texts the sender can change (FR-36).
+- **FR-9 Reveal (at publishing):** no lock, a password, or a **personal question** only the recipient can answer; optionally a reveal time.
 - **FR-10 Things to avoid:** an optional question about topics, names or photos to leave out.
-- **FR-11 Two paths:** a quick path (about 2 minutes: basics, vibe, message) and a deep path (5–10 minutes: memories and photo stories).
+- **FR-11 Adaptive length:** the number of questions adapts to the answers. Once there's enough material, the sender chooses "share more" or "see ideas"; the sender can also stop at any time.
 - **FR-12** The interviewer may ask **follow-up questions** based on earlier answers.
 - **FR-13** All input is stored as a structured **Gift Brief**. Every fact in it records where it came from (which answer, voice note or photo).
 
 ### 4.2 The idea (concept) stage
 
 - **FR-14** The idea stage begins **after** the input is collected, so suggestions can use it.
-- **FR-15** The system proposes **2–3 concepts** built from the sender's own memories and vibe.
-- **FR-16** Instead, the sender may describe **their own idea** in text, with optional **reference images**. References are used as inspiration (style, mood, colours, elements) and never copied.
+- **FR-14a Device target:** the sender chooses where the gift will be opened: **phone and computer** (phone-first, works everywhere) or **computer only** (richer; phones show a message asking to open it on a computer). The difference is explained in plain words.
+- **FR-15** The system proposes **3 concepts** built from the sender's own memories and vibe, **clearly different from each other** (different structures and different peak moments). The sender may ask for different ideas a limited number of times.
+- **FR-16** *(later)* Instead, the sender may describe **their own idea** in text, with optional **reference images**. References are used as inspiration (style, mood, colours, elements) and never copied.
 - **FR-17** Each concept is shown as **storyboard cards**: one card per scene, with a picture, one or two lines on what happens, and which of the sender's content appears there. Previews must be cheap to generate.
 - **FR-18 Feasibility check:** every part of a concept is classified as 🟢 achievable with what we have, 🟡 achievable with custom work, or 🔴 not possible. It checks technical limits, phone performance, available assets, copyright, our current capability and safety.
 - **FR-19** When a part isn't feasible, the system identifies its **emotional core** and proposes a feasible version that keeps it, explained in plain words.
@@ -115,6 +118,8 @@ Yaadein ("memories" in Hindi) turns a person's memories into a personal, interac
 - **FR-44** (Later) The recipient can send something back: a message or a voice note.
 
 ### 4.7 Languages
+
+*Deferred: English only for now. These requirements return when capable models are available.*
 
 - **FR-45** The sender can write or speak in **English and Indian languages**. The first set to target: **Malayalam, Hindi, Tamil, Telugu, Kannada, Bengali, Marathi**; more later.
 - **FR-46** Typing in **Latin script** for an Indian language (for example "Manglish" or "Hinglish") must be understood, and the sender can choose whether gift texts appear in the native script or as typed.
