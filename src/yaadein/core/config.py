@@ -15,8 +15,25 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     gemini_model: str = "gemini-3.1-flash-lite"   # interviewer (locked 2026-11-22)
-    concept_model: str = "gemini-3.6-flash"        # concept stage (stronger, latency matters less)
-    llm_rpm: int = 15                              # requests/minute per model (Gemini free tier: 15)
+    # Concept stage on Groq's free tier (2026-11-23, English only for now). Each role uses a DIFFERENT model so
+    # each gets its own free limits (8K tokens/min, 200K tokens/day per model). Switch to paid models here later.
+    concept_model: str = "openai/gpt-oss-120b"     # generates and refines concepts
+    judge_model: str = "openai/gpt-oss-20b"        # faithfulness judge; "" = same as concept_model
+    planner_model: str = "qwen/qwen3.8-27b"        # plans the round's 3 concepts; "" = same as concept_model
+    concept_strategy: str = "plan"                 # plan (locked 2026-11-23) | parallel | sequential; see concepts/generator.py
+    llm_rpm: int = 15                              # requests/minute for models not listed below
+    llm_rpm_by_model: dict[str, int] = {           # free-tier limits we know or have observed
+        "gemini-3.1-flash-lite": 15,
+        "gemini-3.6-flash": 10,                    # 429s seen at 15; real limit unknown, so stay below
+        "openai/gpt-oss-120b": 30,
+        "openai/gpt-oss-20b": 30,
+        "qwen/qwen3.8-27b": 30,
+    }
+    llm_tpm_by_model: dict[str, int] = {           # tokens/minute (input + output), where the provider limits it
+        "openai/gpt-oss-120b": 8000,
+        "openai/gpt-oss-20b": 8000,
+        "qwen/qwen3.8-27b": 8000,
+    }
     llm_max_wait: float = 20.0                     # give up (LLMBusy) if no slot frees within this many seconds
     storage_dir: Path = ROOT / "var" / "storage"   # local dev storage
     cookie_secure: bool = False                    # True behind HTTPS

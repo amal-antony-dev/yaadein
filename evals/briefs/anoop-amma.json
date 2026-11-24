@@ -1,0 +1,120 @@
+{
+ "note": "FICTIONAL brief from a simulated interview (persona in evals/personas). Fixed input for evals.",
+ "basics": {
+  "sender_name": "Anoop",
+  "recipient_name": "Saraswathi",
+  "nickname": "Amma",
+  "relationship": "Mother",
+  "occasion": "Birthday",
+  "language": "Malayalam / Manglish"
+ },
+ "answers": [
+  {
+   "seq": 0,
+   "slot": "favourite_memory",
+   "question": "Amma-ye kurichulla ettavum nalla oru orma ethannu parayamo?",
+   "answer": "Adhyamayi njan oru used Activa vangiyappo, Amma-ye pinnil iruthi Guruvayur-ilekku poyathaanu ente favourite memory. Amma-kku nalla pedi aayirunnu, pakshe chirichu-kondirunnu. Athu njan eppozhum orthu pokum.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 1,
+   "slot": "favourite_memory",
+   "question": "Aa yathrayil Amma-kku pedi aayirunnu ennallae, appol Amma enthokkeyaanu aa pedi-kkiidayil paranjirunnath?",
+   "answer": "Aiyo, full time 'Anoopae, slow akku!' ennu paranjondirunnu. Pinne 'Guruvayurappa, nee mathramanu raksha' ennum parayunnath kettu njan chirichu poyi. Aa scooter-il irunnu Amma kaikal mukalil vechu thozhunnath kandappol entha oru rasamennu parayathirikkan pattilla!",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 2,
+   "slot": "meaningful_place",
+   "question": "Aa yathra kazhinju Guruvayur-il ethiyappol Amma-kkum ninakkum aa kshetram pole mathramulla vere enthenkilum sthalangal undo?",
+   "answer": "Athu vere level memory aanu, but honestly, aa tharavadu veedu thanneya Ammayude main. Aa mango tree-ude chuvattil irunnu Yesudas songs kettukond irikkunnathaanu Ammaykku ettavum ishtam. Avide irunnal mathi Amma happy aanu.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 3,
+   "slot": "meaningful_place",
+   "question": "Aa mavin chuvattil irunnu Yesudas songs kelkkumbol, Amma-kku enthaayirikkum manassil thonnunnath enn thonnunnu?",
+   "answer": "Aa samayath Amma full nostalgic aakum. Avide irunnu Yesudas-inte patteum kettu, mango trees-inte chuvattil irikkumbol Amma-kku nalla peace aanu. Pande thotte aa pazhaya house-um garden-um Amma-kku valya ishtama, athukond ayirikkum avide irunnu kettu enjoy cheyyunnath.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 4,
+   "slot": "what_you_love",
+   "question": "Ee mavin chuvattil irikkumbol Amma-ye nokki ninnu, Amma-yude aayi ninakk ettavum ishtapetta oru gunam enthaanu?",
+   "answer": "Amma-yude karuthal",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 5,
+   "slot": "what_you_love",
+   "question": "Ee karuthal Amma eppozhanu ettavum kooduthal kanichittullath ennu orthu parayamo?",
+   "answer": "School daysil enne pulli pakaana aayirunnu, exam daysil lunch boxil 'Nannayi ezhuthu, Amma praying' ennu ezhuthiya cheriya note vekkum. Athu vayikkumbol oru puthiya energy kittumayirunnu. Amma eppozhum anganeyanu, parayathe thanne enthellam karuthala!",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 6,
+   "slot": "avoid",
+   "question": "Ee ormakalellam gift-il undavum. Ithil ninnu ozhivakkanamennu thonnunna enthenkilum undo?",
+   "answer": "Venda, ellam nallathaanu",
+   "tapped": true,
+   "skipped": false
+  }
+ ],
+ "facts": [
+  {
+   "slot": "favourite_memory",
+   "label": "Guruvayur yatra on Activa",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 0
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "Amma praying on the scooter",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 1
+  },
+  {
+   "slot": "meaningful_place",
+   "label": "tharavadu veettile mavin chuvadu",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 2
+  },
+  {
+   "slot": "meaningful_place",
+   "label": "Amma feels peace and nostalgia under the mango tree at the ancestral home listening to Yesudas songs",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 3
+  },
+  {
+   "slot": "what_you_love",
+   "label": "Amma-yude karuthal",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 4
+  },
+  {
+   "slot": "what_you_love",
+   "label": "Amma's notes in lunch box",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 5
+  },
+  {
+   "slot": "avoid",
+   "label": "Venda, ellam nallathaanu",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 6
+  }
+ ]
+}

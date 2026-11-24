@@ -27,7 +27,7 @@ def make_concept(structure: str, title: str = "Idea") -> Concept:
                    art_style="low_poly", palette=["#fff"], music_mood="soft", scenes=scenes)
 
 
-async def fake_generate_one(brief, structure, target, vibe):
+async def fake_generate_one(brief, structure, target, vibe, *args, **kwargs):
     return Checked(concept=make_concept(structure))
 
 
@@ -44,6 +44,10 @@ def fakes(monkeypatch):
     monkeypatch.setattr(interviewer, "next_turn", fake_turn)
     monkeypatch.setattr(generator, "generate_one", fake_generate_one)
     monkeypatch.setattr(generator, "refine", fake_refine)
+
+    async def code_plan(brief, target, vibe, slots):   # never call the real planner in tests
+        return generator.fallback_plan(brief, slots)
+    monkeypatch.setattr(generator, "make_plan", code_plan)
     monkeypatch.setattr(bus, "RETRY_BACKOFF", (0, 0, 0))
 
 
@@ -155,7 +159,7 @@ async def test_more_ideas_is_limited(client):
 
 
 async def test_one_failed_slot_still_presents_the_others(client, monkeypatch):
-    async def flaky(brief, structure, target, vibe):
+    async def flaky(brief, structure, target, vibe, *args, **kwargs):
         if structure == "explore":
             raise llm.LLMError("boom")
         return Checked(concept=make_concept(structure))
@@ -166,7 +170,7 @@ async def test_one_failed_slot_still_presents_the_others(client, monkeypatch):
 
 
 async def test_generation_that_keeps_failing_returns_to_vibe(client, monkeypatch):
-    async def broken(brief, structure, target, vibe):
+    async def broken(brief, structure, target, vibe, *args, **kwargs):
         raise llm.LLMBusy("rate limit")
     monkeypatch.setattr(generator, "generate_one", broken)
     gid = await to_concepts(client)

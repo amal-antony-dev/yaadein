@@ -1,0 +1,128 @@
+{
+ "note": "FICTIONAL brief from a simulated interview (persona in evals/personas). Fixed input for evals.",
+ "basics": {
+  "sender_name": "Zoya",
+  "recipient_name": "Meher",
+  "nickname": "Mehu",
+  "relationship": "Best friend",
+  "occasion": "Birthday",
+  "language": "English"
+ },
+ "answers": [
+  {
+   "seq": 0,
+   "slot": "how_met",
+   "question": "How did you and Mehu first meet?",
+   "answer": "At school or college",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 1,
+   "slot": "how_met",
+   "question": "Do you remember the very first thing you said to each other or what you were doing that day?",
+   "answer": "First thing? 'Mango pickle?'",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 2,
+   "slot": "how_met",
+   "question": "That is such a funny start! What happened right after you shared that pickle?",
+   "answer": "Got laughed at, then she offered mangoes.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 3,
+   "slot": "favourite_memory",
+   "question": "Since that day, what is one special memory with Mehu that always makes you smile?",
+   "answer": "A late-night heart-to-heart",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 4,
+   "slot": "favourite_memory",
+   "question": "What was the one thing Mehu said during that talk that made you feel like you could tell her anything?",
+   "answer": "'Chai pe charcha?'",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 5,
+   "slot": "what_you_love",
+   "question": "What is it about Mehu that makes her such a special friend to you?",
+   "answer": "She is a great listener",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 6,
+   "slot": "what_you_love",
+   "question": "Can you share a time when she really showed she was listening, maybe even when you didn't say a word?",
+   "answer": "She listened, nodded, just stared. I didn’t speak, she kept eye contact.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 7,
+   "slot": "avoid",
+   "question": "This is such a lovely story, Zoya. Is there anything you'd like me to leave out of Mehu's gift?",
+   "answer": "skip",
+   "tapped": false,
+   "skipped": true
+  }
+ ],
+ "facts": [
+  {
+   "slot": "how_met",
+   "label": "Met at school/college",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 0
+  },
+  {
+   "slot": "how_met",
+   "label": "Offered mango pickle",
+   "specific": true,
+   "emotional": false,
+   "answer_seq": 1
+  },
+  {
+   "slot": "how_met",
+   "label": "Offered mangoes after laughing",
+   "specific": true,
+   "emotional": false,
+   "answer_seq": 2
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "Late-night heart-to-heart",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 3
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "Late-night heart-to-heart with chai",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 4
+  },
+  {
+   "slot": "what_you_love",
+   "label": "She is a great listener",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 5
+  },
+  {
+   "slot": "what_you_love",
+   "label": "Deep silence and eye contact",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 6
+  }
+ ]
+}

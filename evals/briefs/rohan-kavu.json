@@ -1,0 +1,203 @@
+{
+ "note": "FICTIONAL brief from a simulated interview (persona in evals/personas). Fixed input for evals.",
+ "basics": {
+  "sender_name": "Rohan",
+  "recipient_name": "Kavya",
+  "nickname": "Kavu",
+  "relationship": "Partner",
+  "occasion": "Just because",
+  "language": "English"
+ },
+ "answers": [
+  {
+   "seq": 0,
+   "slot": "how_met",
+   "question": "To get things started, how did you and Kavu first meet?",
+   "answer": "Through a chance encounter",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 1,
+   "slot": "how_met",
+   "question": "That sounds intriguing! Where exactly did this chance encounter happen, and what was your first impression of Kavu?",
+   "answer": "It was on the Chennai Mail train, the same train that connects Chennai to Tiruvallur. She was already in the seat I had chosen, and I was too shy to say hi. When she laughed and said, “Is this your seat? Sorry,” and offered me her murukku, I felt instantly warmed by her kindness.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 2,
+   "slot": "how_met",
+   "question": "That's such a sweet start! What was going through your mind when she shared that murukku with you?",
+   "answer": "I was just shy, thinking I’d make a fool of myself, but her laugh and that sweet gesture made me feel instantly welcomed. It was like the universe was saying, 'You’re in the right place.'",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 3,
+   "slot": "what_you_love",
+   "question": "That is such a lovely feeling. What is one quality or trait that makes you admire Kavu the most?",
+   "answer": "Her strength",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 4,
+   "slot": "what_you_love",
+   "question": "That's beautiful. Can you tell me about a specific time when Kavu showed that strength that really stayed with you?",
+   "answer": "When my mom was in the hospital and everyone was panicking, Kavu stayed calm, organized the visits, and kept my family together with her steady laugh. Her quiet resilience made me see how strong she truly is.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 5,
+   "slot": "favourite_memory",
+   "question": "Beyond her incredible strength, what is a specific moment you two shared that feels like a highlight of your time together?",
+   "answer": "A quiet, cozy evening",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 6,
+   "slot": "favourite_memory",
+   "question": "What made that cozy evening so special for you both?",
+   "answer": "The quiet hum of the city, the scent of jasmine from her balcony, and the way she held my hand as if it was the only thing that mattered made that evening feel like a promise in itself.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 7,
+   "slot": "favourite_memory",
+   "question": "What were you two talking about while you sat there on the balcony that made it feel so much like a promise?",
+   "answer": "We talked about the little things—how we’d share a cup of filter coffee every Sunday, how we’d learn to cook together, and how the city’s hum would always be a backdrop to our stories. It felt like a promise because we were already planning our shared future, one small step at a time.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 8,
+   "slot": "shared_routine",
+   "question": "You mentioned Sunday filter coffee; what other little rituals or habits do you and Kavu share?",
+   "answer": "Evening walks",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 9,
+   "slot": "shared_routine",
+   "question": "Where do you usually head for these walks, and what do you two talk about while you're strolling together?",
+   "answer": "We usually head to the quiet stretches of the Marina promenade or the old market lanes; we talk about nothing and everything—her favorite Ilaiyaraaja tune, my latest coding bug, or just the way the sun hits the glassy water.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 10,
+   "slot": "shared_routine",
+   "question": "When you walk by the water, is there a particular spot where you always stop to catch your breath or watch the sunset together?",
+   "answer": "Every time we walk by the Varkala cliff, we pause at the very edge where the sea meets the sky. I always make sure we stop there together, hands intertwined, just to soak in the sunset.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 11,
+   "slot": "meaningful_place",
+   "question": "Besides that beautiful cliff, is there another place that holds a special meaning for you and Kavu?",
+   "answer": "skip",
+   "tapped": false,
+   "skipped": true
+  },
+  {
+   "seq": 12,
+   "slot": "avoid",
+   "question": "Thank you for sharing all those beautiful moments with Kavu. Before I put this together, is there anything you would like me to leave out?",
+   "answer": "No, everything is perfect.",
+   "tapped": true,
+   "skipped": false
+  }
+ ],
+ "facts": [
+  {
+   "slot": "how_met",
+   "label": "chance encounter",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 0
+  },
+  {
+   "slot": "how_met",
+   "label": "Met on Chennai Mail, she offered murukku",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 1
+  },
+  {
+   "slot": "how_met",
+   "label": "felt welcomed by her laugh and murukku",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 2
+  },
+  {
+   "slot": "what_you_love",
+   "label": "Her strength",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 3
+  },
+  {
+   "slot": "what_you_love",
+   "label": "Kavu's steady support during family crisis",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 4
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "A cozy evening",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 5
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "A quiet, intimate evening on the balcony",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 6
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "Planning our future on the balcony over Sunday coffee",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 7
+  },
+  {
+   "slot": "shared_routine",
+   "label": "evening walks",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 8
+  },
+  {
+   "slot": "shared_routine",
+   "label": "Walking at Marina promenade or market lanes",
+   "specific": true,
+   "emotional": false,
+   "answer_seq": 9
+  },
+  {
+   "slot": "shared_routine",
+   "label": "stopping at the Varkala cliff edge to watch the sunset",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 10
+  },
+  {
+   "slot": "avoid",
+   "label": "No, everything is perfect.",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 12
+  }
+ ]
+}

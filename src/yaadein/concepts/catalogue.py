@@ -32,6 +32,18 @@ def catalogue() -> dict[str, Capability]:
             for group in raw.values() for cid, c in group.items()}
 
 
+def _clip(text: str, n: int) -> str:
+    """Shorten at a word boundary (descriptions are hints; the id carries most of the meaning)."""
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def for_prompt(target: str) -> str:
-    return "\n".join(f"- {c.id} [{c.status(target)}]: {c.what}" + (f" ({c.note})" if c.note else "")
-                     for c in catalogue().values())
+    """Compact, grouped by rating (it goes into every concept call, so tokens matter). Notes only where they change
+    a decision (yellow/red)."""
+    groups = {"green": [], "yellow": [], "red": []}
+    for c in catalogue().values():
+        status = c.status(target)
+        what = _clip(c.what, 55 if status == "green" else 80)
+        groups[status].append(f"{c.id}: {what}" + (f" ({_clip(c.note, 90)})" if c.note and status != "green" else ""))
+    titles = {"green": "GREEN (ready to use)", "yellow": "YELLOW (custom work or simplified)", "red": "RED (not possible)"}
+    return "\n".join(f"{titles[k]}:\n" + "\n".join(f"- {line}" for line in v) for k, v in groups.items() if v)

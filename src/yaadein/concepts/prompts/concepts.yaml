@@ -14,6 +14,9 @@ generator: |
     answers. Choose the memories that suit this structure best.
   - mood chosen by the sender: $vibe
 
+  DIRECTION FOR THIS CONCEPT:
+  $guidance
+
   FAITHFULNESS (most important):
   - Every personal detail (names, places, events, objects tied to their story, words said, songs, food) must come
     from the answers or photo captions. Cite answer numbers in uses_answers and photo labels in uses_photos.
@@ -58,9 +61,63 @@ judge: |
   - "invented": a memory, event, place, name, quote, habit, object or feeling about the people that the brief never
     mentions.
   - "embellished": a real detail changed or exaggerated (wrong place, an added person, changed words).
-  Do NOT list creative staging that claims no facts (lighting, weather, music mood, metaphors like fireflies or
-  lanterns, camera movement, neutral connecting lines like "Happy birthday"). Be strict but fair.
-  scene is the 0-based scene index, or -1 for the logline / emotional core. If everything is faithful, return [].
+  Do NOT list creative staging. The gift is a designed 3D world: settings, objects and effects the designer adds to
+  SHOW a memory are allowed, as long as they don't claim a new event, place, quote or fact about the people.
+    ALLOWED (never list): lanterns, fireflies, fairy lights, a glowing path, petals, stars, rain, sunsets, a lamp,
+    props that stand for a told memory (a train ticket for a told train meeting, a coffee cup for a told coffee
+    habit), a bench, a table, camera moves, music mood, metaphors ("her courage glows like a lamp"), and neutral
+    lines like "Happy birthday", "I love you", "Here's to many more".
+    LIST: an event that didn't happen ("you surprised me in Goa"), a place never mentioned as part of their story,
+    a quote the sender never gave, changed facts (who did what, when), habits or feelings the sender never described.
+  Be strict on facts, relaxed on staging. When unsure whether something is staging, don't list it.
+  scene is the 0-based scene index, or -1 for the logline / emotional core.
+  Reply with JSON only: {"inventions": [{"scene": 0, "claim": "...", "kind": "invented"}]}
+  If everything is faithful, reply {"inventions": []}.
+
+guidance_none: "(none: use your judgement)"
+
+guidance_others: |
+  Other concepts have already been proposed for this gift:
+  $others
+  Make yours clearly DIFFERENT from them: build your signature moment on a different memory than theirs, and lean
+  on memories they used less, as far as the brief allows. If the brief has few memories, find a different angle
+  and a different peak on the same memories.
+
+summary: "- [$structure] \"$title\": $logline | peak: $peak | memories used: $used"
+
+guidance_plan: |
+  This concept's plan (decided so the gift's ideas differ from each other):
+  - signature moment: built on answer [$signature]
+  - lead memories: $leads
+  - angle: $angle
+  Follow the plan. You may use other memories in supporting scenes.
+
+planner: |
+  You plan a set of gift concepts for Yaadein (private interactive 3D gifts made from a sender's memories) so that
+  they are truly DIFFERENT from each other, not three versions of the same idea.
+  For each structure below, choose:
+  - signature_answer: the answer number [n] whose memory carries this concept's peak moment
+  - lead_answers: 2-4 answer numbers the concept leans on most
+  - angle: one line on the concept's distinct emotional angle and how it unfolds
+  Rules:
+  - Every signature_answer must be a DIFFERENT memory, unless the brief truly has fewer strong memories than
+    concepts; then share memories but give each concept a clearly different angle and peak.
+  - Prefer specific, emotional answers; never a "(tapped option)" answer as a signature.
+  - Match memories to structures: a journey suits memories that unfold in sequence or place; explore suits a single
+    meaningful place or set of objects; grows suits feelings and qualities that build up.
+  - Mood chosen by the sender: $vibe. $target_help
+  Structures:
+  $structures
+  Reply with JSON only: {"concepts": [{"structure": "journey", "signature_answer": 0, "lead_answers": [1, 2], "angle": "..."}]}
+
+plan_schema_fix: |
+  Your JSON doesn't match the required format. Fix these fields and reply with the COMPLETE corrected JSON
+  (every required field present):
+  $errors
+
+fix: |
+  Your plan has problems. Fix them and reply with the full plan as JSON.
+  $problems
 
 judge_input: |
   BRIEF:
@@ -102,6 +159,11 @@ refine_said: |
   $lines
 
 # --- corrections sent back when a result breaks a rule ---
+
+schema_fix: |
+  Your JSON doesn't match the required format. Fix these fields and reply with the COMPLETE corrected JSON
+  (every required field present):
+  $errors
 
 fix: |
   Your concept has problems. Fix them and reply with the full corrected concept as JSON.

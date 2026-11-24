@@ -1,0 +1,150 @@
+{
+ "note": "FICTIONAL brief from a simulated interview (persona in evals/personas). Fixed input for evals.",
+ "basics": {
+  "sender_name": "Arjun",
+  "recipient_name": "Diya",
+  "nickname": "Diya",
+  "relationship": "Partner",
+  "occasion": "Apology",
+  "language": "English"
+ },
+ "answers": [
+  {
+   "seq": 0,
+   "slot": "how_met",
+   "question": "To start, how did your story with Diya begin?",
+   "answer": "Through mutual friends",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 1,
+   "slot": "how_met",
+   "question": "That's lovely! Do you remember the specific moment or conversation where you two really started clicking?",
+   "answer": "I think it was that night at the terrace party in Pune. We were both trying to escape the blaring music, stepped onto the stairs, and just kept talking. The conversation felt so natural—no pretense, just us being ourselves. We laughed about how we both hated the loud music and then drifted into deeper topics. That moment, that connection, was the first time I felt we really clicked.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 2,
+   "slot": "how_met",
+   "question": "What was the specific topic or joke that made you realize she was someone you wanted to keep talking to forever?",
+   "answer": "It was that moment on the terrace stairs when we were both annoyed by the loud music, and we started joking about how the only way to escape it was to walk in slow motion. I laughed so hard I nearly fell, and she laughed too, but this time it was a genuine laugh, not just a forced one. That shared humor, that instant connection where we were just two people, not trying to impress anyone, made me realize I wanted to keep talking to her forever.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 3,
+   "slot": "what_you_love",
+   "question": "Looking back, what is the one quality or trait in Diya that you've always admired the most?",
+   "answer": "Her strength",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 4,
+   "slot": "what_you_love",
+   "question": "Can you tell me about a time when Diya showed that strength in a way that really moved you?",
+   "answer": "One of the moments that really struck me was when Diya decided to quit her job and pursue a career in photography. She had always talked about wanting to capture moments, but she was scared of leaving the stability she had. I watched her research, talk to mentors, and ultimately step into a completely new field. It was a quiet, brave decision, not something flashy, but it showed her willingness to follow her passion. Seeing her so determined, even though it meant uncertainty for both of us, made me realize how courageous she really is. That day, I felt proud and deeply moved by her strength.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 5,
+   "slot": "what_you_love",
+   "question": "When you saw her take that first step into photography, how did that change how you saw her future together?",
+   "answer": "Seeing her with the camera, holding that frame of light, I realized how fearless she really is. It wasn’t just about taking pictures; it was about capturing moments that others might miss. I started to see our future not as a single path but as a collection of little adventures, each one framed by her curiosity and bravery. I knew then that whatever she chooses, I’ll want to be there, cheering her on, even if it means stepping out of my comfort zone.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 6,
+   "slot": "favourite_memory",
+   "question": "Beyond those moments of bravery, do you have a favourite memory of a day or event you shared with Diya that you cherish?",
+   "answer": "A meaningful conversation",
+   "tapped": true,
+   "skipped": false
+  },
+  {
+   "seq": 7,
+   "slot": "favourite_memory",
+   "question": "What were you two talking about during that conversation, and how did it make you feel in that moment?",
+   "answer": "We were laughing about how the music was just too loud, and then we started talking about our favorite old Hindi songs and how they always bring back memories. It felt surprisingly comfortable, like we were back in that small, quiet stairwell where everything seemed to pause. In that moment I realized how easy it was to open up with her, and it made me feel hopeful and a bit lighter.",
+   "tapped": false,
+   "skipped": false
+  },
+  {
+   "seq": 8,
+   "slot": "avoid",
+   "question": "Is there anything you would like me to leave out of this gift for Diya?",
+   "answer": "No, everything is fine",
+   "tapped": true,
+   "skipped": false
+  }
+ ],
+ "facts": [
+  {
+   "slot": "how_met",
+   "label": "Met through mutual friends",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 0
+  },
+  {
+   "slot": "how_met",
+   "label": "Terrace party in Pune",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 1
+  },
+  {
+   "slot": "how_met",
+   "label": "Shared laughter on terrace stairs in Pune",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 2
+  },
+  {
+   "slot": "what_you_love",
+   "label": "Diya's strength",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 3
+  },
+  {
+   "slot": "what_you_love",
+   "label": "Diya's courage in changing her career to photography",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 4
+  },
+  {
+   "slot": "what_you_love",
+   "label": "admiring her bravery and fearlessness in photography",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 5
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "A meaningful conversation",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 6
+  },
+  {
+   "slot": "favourite_memory",
+   "label": "bonding over old Hindi songs",
+   "specific": true,
+   "emotional": true,
+   "answer_seq": 7
+  },
+  {
+   "slot": "avoid",
+   "label": "No, everything is fine",
+   "specific": false,
+   "emotional": false,
+   "answer_seq": 8
+  }
+ ]
+}
