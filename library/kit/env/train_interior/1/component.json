@@ -1,0 +1,69 @@
+{
+  "id": "kit:env/train_interior",
+  "version": 1,
+  "kind": "env",
+  "description": "Inside a stylised train carriage at any time of day: seats on both sides, a small table, windows with passing scenery, overhead lamps.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "time": {
+        "enum": [
+          "night",
+          "dusk",
+          "dawn",
+          "morning",
+          "day"
+        ],
+        "default": "night"
+      },
+      "rain_on_window": {
+        "type": "boolean",
+        "default": false
+      },
+      "window_view": {
+        "enum": [
+          "passing_lights",
+          "fields",
+          "sea"
+        ],
+        "default": "passing_lights"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {
+    "aisle": {
+      "kind": "viewpoint"
+    },
+    "seat_left": {
+      "kind": "point"
+    },
+    "seat_left.table": {
+      "kind": "surface",
+      "size": [
+        0.5,
+        0.35
+      ],
+      "holds": 2
+    },
+    "window.glass": {
+      "kind": "surface",
+      "size": [
+        0.7,
+        0.45
+      ],
+      "holds": 1
+    },
+    "window.view": {
+      "kind": "viewpoint"
+    }
+  },
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

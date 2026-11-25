@@ -1,0 +1,34 @@
+{
+  "id": "kit:prop/snack_packet",
+  "version": 1,
+  "kind": "prop",
+  "description": "A small paper snack packet that can be tapped open.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "enum": [
+          "snacks",
+          "murukku",
+          "sweets"
+        ],
+        "default": "snacks"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.15,
+    0.1
+  ],
+  "animations": [
+    "open"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

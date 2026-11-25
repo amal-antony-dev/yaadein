@@ -1,0 +1,29 @@
+{
+  "id": "kit:fx/glow_grow",
+  "version": 1,
+  "kind": "fx",
+  "description": "A warm glow that grows around a target over a few seconds.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "color": {
+        "enum": [
+          "warm",
+          "gold",
+          "soft_white"
+        ],
+        "default": "warm"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "kit:cam/rise_reveal",
+  "version": 1,
+  "kind": "cam",
+  "description": "The camera rises and moves forward to reveal a wide view.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [],
+  "status": "stable"
+}

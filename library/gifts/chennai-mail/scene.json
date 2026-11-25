@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "player": "0.1.0",
+  "target": "both",
+  "theme": {
+    "palette": ["#14213d", "#fca311", "#f1e9da"],
+    "lighting": "warm",
+    "style": "low_poly",
+    "font": "serif_soft",
+    "music": { "use": "kit:music/soft_piano_1@1", "volume": 0.6 }
+  },
+  "flow": "tap_to_continue",
+  "scenes": [
+    {
+      "id": "train",
+      "title": "Chennai Mail, 2019",
+      "environment": { "use": "kit:env/train_interior@1",
+                       "params": { "time": "night", "rain_on_window": true, "window_view": "passing_lights" } },
+      "props": [ { "id": "snack", "use": "kit:prop/snack_packet@1", "at": "seat_left.table", "params": { "label": "murukku" } } ],
+      "effects": [ { "use": "kit:fx/dust_motes@1", "params": { "density": "low" } } ],
+      "timeline": [
+        { "at": "start",       "do": "camera", "use": "kit:cam/dolly@1", "from": "aisle", "to": "seat_left", "seconds": 6 },
+        { "at": "camera_done", "do": "show", "text": "train.line1", "style": "kit:text/handwritten@1", "on": "window.glass" },
+        { "at": "camera_done", "do": "hint", "target": "snack", "label": "tap" },
+        { "at": "tap:snack",   "do": "play", "target": "snack", "animation": "open" },
+        { "at": "tap:snack",   "do": "show", "text": "train.line2", "style": "kit:text/caption@1", "on": "screen.bottom" },
+        { "at": "tap:snack",   "do": "allow_continue" }
+      ],
+      "next": { "use": "kit:transition/window_wipe@1" }
+    },
+    {
+      "id": "hospital",
+      "title": "The hard days",
+      "environment": { "use": "kit:env/quiet_corridor@1", "params": { "time": "night", "mood": "calm" } },
+      "props": [ { "id": "lamp", "use": "kit:prop/desk_lamp@1", "at": "bench.end", "params": { "glow": "warm" } } ],
+      "timeline": [
+        { "at": "start",       "do": "camera", "use": "kit:cam/slow_push@1", "from": "corridor_start", "to": "bench", "seconds": 5 },
+        { "at": "camera_done", "do": "show", "text": "hospital.line1", "style": "kit:text/caption@1", "on": "screen.center" },
+        { "at": "camera_done", "do": "hint", "target": "lamp", "label": "hold" },
+        { "at": "hold:lamp",   "do": "play", "target": "lamp", "animation": "brighten" },
+        { "at": "hold:lamp",   "do": "effect", "use": "kit:fx/glow_grow@1", "target": "lamp", "params": { "color": "warm" } },
+        { "at": "effect_done", "do": "show", "text": "hospital.line2", "style": "kit:text/caption@1", "on": "screen.bottom" },
+        { "at": "effect_done", "do": "allow_continue" }
+      ],
+      "next": { "use": "kit:transition/fade@1", "params": { "color": "#f1e9da" } }
+    },
+    {
+      "id": "balcony",
+      "title": "Sunday mornings",
+      "environment": { "use": "kit:env/balcony@1", "params": { "time": "morning", "plants": "jasmine" } },
+      "props": [ { "id": "cups", "use": "kit:prop/coffee_tumblers@1", "at": "table.center", "params": { "steam": true } } ],
+      "effects": [ { "use": "kit:fx/petals@1", "params": { "kind": "jasmine", "density": "low" } } ],
+      "timeline": [
+        { "at": "start",    "do": "camera", "use": "kit:cam/orbit@1", "around": "table", "degrees": 40, "seconds": 7 },
+        { "at": "start+2s", "do": "show", "text": "balcony.line1", "style": "kit:text/handwritten@1", "on": "railing" },
+        { "at": "start+3s", "do": "hint", "target": "cups", "label": "tap" },
+        { "at": "tap:cups", "do": "play", "target": "cups", "animation": "clink" },
+        { "at": "tap:cups", "do": "show", "text": "balcony.line2", "style": "kit:text/caption@1", "on": "screen.bottom" },
+        { "at": "tap:cups", "do": "allow_continue" }
+      ],
+      "next": { "use": "kit:transition/fade@1" }
+    },
+    {
+      "id": "varkala",
+      "title": "Varkala",
+      "signature": true,
+      "environment": { "use": "kit:env/cliff_viewpoint@1", "params": { "time": "sunset", "sea": "calm" } },
+      "effects": [ { "use": "kit:fx/fireflies@1", "params": { "density": "low" } } ],
+      "timeline": [
+        { "at": "start",       "do": "camera", "use": "kit:cam/rise_reveal@1", "from": "cliff_path", "to": "cliff_edge", "seconds": 8 },
+        { "at": "camera_done", "do": "show", "text": "varkala.line1", "style": "kit:text/handwritten@1", "on": "sky" },
+        { "at": "start+10s",   "do": "effect", "use": "kit:fx/glow_grow@1", "target": "cliff_edge", "params": { "color": "gold" } },
+        { "at": "effect_done", "do": "show", "text": "varkala.line2", "style": "kit:text/caption@1", "on": "screen.center" },
+        { "at": "effect_done", "do": "allow_continue" }
+      ],
+      "next": { "use": "kit:transition/fade@1", "params": { "color": "#14213d" } }
+    }
+  ],
+  "ending": { "text": "letter", "style": "kit:text/letter@1", "then": "signoff" }
+}

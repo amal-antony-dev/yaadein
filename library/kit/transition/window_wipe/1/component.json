@@ -1,0 +1,16 @@
+{
+  "id": "kit:transition/window_wipe",
+  "version": 1,
+  "kind": "transition",
+  "description": "The view wipes across like passing a train window.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [],
+  "status": "stable"
+}

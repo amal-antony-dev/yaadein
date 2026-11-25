@@ -1,0 +1,20 @@
+{
+  "id": "kit:text/handwritten",
+  "version": 1,
+  "kind": "text",
+  "description": "Short lines in a handwritten style, written on a surface in the scene.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

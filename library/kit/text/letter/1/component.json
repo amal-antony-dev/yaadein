@@ -1,0 +1,20 @@
+{
+  "id": "kit:text/letter",
+  "version": 1,
+  "kind": "text",
+  "description": "A long message shown as a letter that unfolds.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

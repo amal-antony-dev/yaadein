@@ -1,0 +1,14 @@
+{
+  "editables": {
+    "train.line1":    { "value": "Chennai Mail, 2019. You were sitting in my seat.", "max_chars": 60, "max_lines": 2, "source": "answer:0" },
+    "train.line2":    { "value": "“Is this your seat? Sorry.” Then you laughed, and shared your murukku.", "max_chars": 90, "max_lines": 2, "source": "answer:0" },
+    "hospital.line1": { "value": "When my mother was in hospital, you held everything together.", "max_chars": 80, "max_lines": 2, "source": "answer:4" },
+    "hospital.line2": { "value": "And somehow, you still made us laugh.", "max_chars": 60, "max_lines": 2, "source": "answer:4" },
+    "balcony.line1":  { "value": "Sunday mornings. Filter coffee. You.", "max_chars": 50, "max_lines": 2, "source": "answer:7" },
+    "balcony.line2":  { "value": "Every Sunday, our little promise.", "max_chars": 60, "max_lines": 2, "source": "answer:7" },
+    "varkala.line1":  { "value": "Varkala. You held my hand without a word.", "max_chars": 60, "max_lines": 2, "source": "answer:10" },
+    "varkala.line2":  { "value": "That's where I asked you to stay forever.", "max_chars": 60, "max_lines": 2, "source": "answer:10" },
+    "letter":         { "kind": "long-text", "value": "Kavu,\n\nFrom a borrowed seat on the Chennai Mail to every Sunday on our balcony, you have been my calm and my courage.\n\nHappy birthday.", "max_chars": 900, "source": "drafted" },
+    "signoff":        { "value": "Always your Professor, Rohan", "max_chars": 40, "source": "drafted" }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "id": "kit:env/cliff_viewpoint",
+  "version": 1,
+  "kind": "env",
+  "description": "A grassy cliff edge high above the sea, a path leading to it, wide open sky.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "time": {
+        "enum": [
+          "sunset",
+          "dawn",
+          "day",
+          "night"
+        ],
+        "default": "sunset"
+      },
+      "sea": {
+        "enum": [
+          "calm",
+          "waves"
+        ],
+        "default": "calm"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {
+    "cliff_path": {
+      "kind": "viewpoint"
+    },
+    "cliff_edge": {
+      "kind": "point"
+    },
+    "sky": {
+      "kind": "surface",
+      "size": [
+        6,
+        3
+      ],
+      "holds": 1
+    },
+    "edge_rock": {
+      "kind": "surface",
+      "size": [
+        0.6,
+        0.4
+      ],
+      "holds": 1
+    }
+  },
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

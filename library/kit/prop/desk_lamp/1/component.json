@@ -1,0 +1,33 @@
+{
+  "id": "kit:prop/desk_lamp",
+  "version": 1,
+  "kind": "prop",
+  "description": "A small desk lamp with a warm glow that can grow brighter.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "glow": {
+        "enum": [
+          "warm",
+          "cool"
+        ],
+        "default": "warm"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.2,
+    0.2
+  ],
+  "animations": [
+    "brighten"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

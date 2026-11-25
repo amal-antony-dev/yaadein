@@ -1,0 +1,65 @@
+{
+  "id": "kit:env/balcony",
+  "version": 1,
+  "kind": "env",
+  "description": "A small home balcony with a railing, plants and a little table, looking out over rooftops.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "time": {
+        "enum": [
+          "morning",
+          "day",
+          "dusk",
+          "night"
+        ],
+        "default": "morning"
+      },
+      "plants": {
+        "enum": [
+          "jasmine",
+          "ferns",
+          "flowers",
+          "none"
+        ],
+        "default": "flowers"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {
+    "entry": {
+      "kind": "viewpoint"
+    },
+    "table": {
+      "kind": "point"
+    },
+    "table.center": {
+      "kind": "surface",
+      "size": [
+        0.5,
+        0.5
+      ],
+      "holds": 2
+    },
+    "railing": {
+      "kind": "surface",
+      "size": [
+        1.6,
+        0.2
+      ],
+      "holds": 1
+    },
+    "view": {
+      "kind": "viewpoint"
+    }
+  },
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

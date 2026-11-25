@@ -11,6 +11,7 @@ dependencies = [
     "fastapi==0.165.0",
     "google-genai==3.6.1",
     "groq==1.7.0",
+    "jsonschema==4.26.0",
     "pillow==13.0.0",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",

@@ -1,0 +1,29 @@
+{
+  "id": "kit:fx/dust_motes",
+  "version": 1,
+  "kind": "fx",
+  "description": "Soft floating dust motes in the light.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "density": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "low"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

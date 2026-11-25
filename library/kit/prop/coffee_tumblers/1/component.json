@@ -1,0 +1,30 @@
+{
+  "id": "kit:prop/coffee_tumblers",
+  "version": 1,
+  "kind": "prop",
+  "description": "Two small coffee tumblers, optionally steaming.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "steam": {
+        "type": "boolean",
+        "default": true
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.25,
+    0.15
+  ],
+  "animations": [
+    "clink"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

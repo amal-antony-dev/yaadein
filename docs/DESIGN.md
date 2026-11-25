@@ -381,16 +381,19 @@ golden gifts.
 
 ---
 
-## 10. Open questions
+## 10. Decisions for M0 (2026-11-25)
+- **Story flow:** tap to continue.
+- **Seed kit style:** a mix of styles (e.g. low-poly, toon, dreamy pastel), each component following the gift's theme.
+- **Music:** free-licence tracks to start.
+- **Lock:** both a personal question (with accepted answers) and a password are supported; the sender chooses
+  **after the build**, at publishing (human in the loop).
+- **Devices:** tune for the laptop first, then the phone.
+
+## 11. Open questions
 1. Link format: a code path, a personal subdomain, or both
 2. Gift lifetime: forever or a set period
 3. Hosting for the API and workers (container platform) and for gift files (object storage + CDN)
-4. The scene description format: designed before M0 code (draft in the conversation of 2026-11-25)
-5. The builder's state flow, checkpointing and failure handling (resume after a crash, partial results)
-6. The first art styles and the seed kit's contents
-7. Lock types for M0: question with answers, password, none
-8. Devices for the capability probes
-9. Music: a small royalty-free set picked by mood (source to decide)
-10. How much operator review is required before a gift is sent, in the beta
-11. When to move to paid models (required before real senders)
-12. Whether the orchestrator becomes an LLM supervisor with tools (later, based on signals)
+4. The builder's state flow, checkpointing and failure handling (resume after a crash, partial results)
+5. How much operator review is required before a gift is sent, in the beta
+6. When to move to paid models (required before real senders)
+7. Whether the orchestrator becomes an LLM supervisor with tools (later, based on signals)

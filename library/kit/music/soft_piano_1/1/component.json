@@ -1,0 +1,16 @@
+{
+  "id": "kit:music/soft_piano_1",
+  "version": 1,
+  "kind": "music",
+  "description": "Soft, warm solo piano, about 2.5 minutes, loops.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [],
+  "status": "stable"
+}

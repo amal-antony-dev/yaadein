@@ -1,0 +1,29 @@
+{
+  "id": "kit:fx/fireflies",
+  "version": 1,
+  "kind": "fx",
+  "description": "Fireflies blinking in the dark.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "density": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "low"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

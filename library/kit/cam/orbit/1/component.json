@@ -1,0 +1,16 @@
+{
+  "id": "kit:cam/orbit",
+  "version": 1,
+  "kind": "cam",
+  "description": "The camera circles slowly around a target.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [],
+  "status": "stable"
+}

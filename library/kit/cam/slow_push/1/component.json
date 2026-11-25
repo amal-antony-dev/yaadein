@@ -1,0 +1,16 @@
+{
+  "id": "kit:cam/slow_push",
+  "version": 1,
+  "kind": "cam",
+  "description": "A slow push-in towards a target.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [],
+  "status": "stable"
+}

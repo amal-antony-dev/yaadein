@@ -1,0 +1,24 @@
+{
+  "id": "kit:cam/dolly",
+  "version": 1,
+  "kind": "cam",
+  "description": "Camera moves smoothly from one spot to another, looking ahead.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "ease": {
+        "enum": [
+          "gentle",
+          "linear"
+        ],
+        "default": "gentle"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [],
+  "status": "stable"
+}

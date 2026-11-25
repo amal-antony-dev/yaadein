@@ -1,0 +1,61 @@
+{
+  "id": "kit:env/quiet_corridor",
+  "version": 1,
+  "kind": "env",
+  "description": "A calm, softly lit corridor with a bench and a window at the end; works as a hospital, school or office hallway.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "time": {
+        "enum": [
+          "night",
+          "dusk",
+          "dawn",
+          "morning",
+          "day"
+        ],
+        "default": "night"
+      },
+      "mood": {
+        "enum": [
+          "calm",
+          "hopeful"
+        ],
+        "default": "calm"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {
+    "corridor_start": {
+      "kind": "viewpoint"
+    },
+    "bench": {
+      "kind": "point"
+    },
+    "bench.end": {
+      "kind": "surface",
+      "size": [
+        0.4,
+        0.4
+      ],
+      "holds": 1
+    },
+    "window": {
+      "kind": "surface",
+      "size": [
+        0.8,
+        0.6
+      ],
+      "holds": 1
+    }
+  },
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}
