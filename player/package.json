@@ -1,0 +1,32 @@
+{
+  "name": "yaadein-player",
+  "version": "0.1.0",
+  "description": "The Gift Player: renders a gift's scene script in the recipient's browser.",
+  "scripts": {
+    "dev": "node scripts/gen-registry.mjs && vite --host",
+    "build": "node scripts/gen-registry.mjs && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "registry": "node scripts/gen-registry.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "gsap": "3.15.1",
+    "howler": "2.2.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/howler": "2.2.13",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  },
+  "private": true
+}
