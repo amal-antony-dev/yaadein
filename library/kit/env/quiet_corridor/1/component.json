@@ -48,6 +48,9 @@
         0.6
       ],
       "holds": 1
+    },
+    "bench.view": {
+      "kind": "viewpoint"
     }
   },
   "footprint": null,

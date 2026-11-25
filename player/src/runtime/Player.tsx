@@ -57,7 +57,7 @@ export function Player({ script, manifest, quality, debug }: { script: Script; m
   return (
     <div className="player" style={{ background: look.background, fontFamily: FONTS[script.theme.font], color: look.text,
                                        ["--accent" as any]: look.accent }}>
-      <Canvas dpr={[1, dpr]} camera={{ fov: 50, near: 0.1, far: 100, position: [0, 1.6, 4.5] }} gl={{ antialias: quality !== "low" }}>
+      <Canvas dpr={[1, dpr]} camera={{ fov: 50, near: 0.1, far: 500, position: [0, 1.6, 4.5] }} gl={{ antialias: quality !== "low" }}>
         <color attach="background" args={[look.background]} />
         <fog attach="fog" args={[look.background, 8, 22]} />
         <ambientLight color={look.ambient.color} intensity={look.ambient.intensity} />

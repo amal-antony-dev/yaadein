@@ -234,6 +234,9 @@ call is a harness signal.
 - **Placement is by named anchors**, not coordinates; anchors carry a kind (surface, viewpoint, point), size,
   capacity and orientation, so the validator can prove placements before rendering. A small, capped offset is
   allowed for fine positioning; a missing spot means a new component version.
+- **Framing anchors:** a component may declare a viewpoint anchor named `<spot>.view`; a camera move to `<spot>`
+  then ends there, so whoever builds a component also decides how its spots are framed (no seat back in the way).
+  Without one, the end position is computed from the direction of travel.
 - **Everything is deterministic at run time:** seeded randomness for particles, time-based animation. The player
   is an interpreter with no AI in it.
 - **Colours and theme** come from the Director's theme, which components read through the runtime. **Physics**

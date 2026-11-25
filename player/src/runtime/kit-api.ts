@@ -22,3 +22,6 @@ export interface PropProps<P = Record<string, any>> extends Base<P> {
 
 /** A scene-wide effect (particles, weather...). */
 export type FxProps<P = Record<string, any>> = Base<P>;
+
+export { useSceneFog } from "./fog";
+export { GradientSky } from "./sky";

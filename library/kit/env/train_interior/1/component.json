@@ -56,6 +56,9 @@
     },
     "window.view": {
       "kind": "viewpoint"
+    },
+    "seat_left.view": {
+      "kind": "viewpoint"
     }
   },
   "footprint": null,

@@ -6,14 +6,18 @@ import { useEffect } from "react";
 import * as THREE from "three";
 import type { AnchorRegistry } from "./anchors";
 import type { CameraMove, EventBus } from "./sceneState";
+import type { AnchorMeta } from "./types";
 import { kitName } from "./types";
 
 const up = new THREE.Vector3(0, 1, 0);
 
-export function initialView(anchors: AnchorRegistry, camera: THREE.Camera) {
-  const vp = anchors.names().map((n) => anchors.get(n)!).find((p) => p.y > 1.2) ?? new THREE.Vector3(0, 1.6, 4.5);
+/** Before any camera cue: stand at the environment's first viewpoint, looking at its first point (or ahead). */
+export function initialView(anchors: AnchorRegistry, camera: THREE.Camera, declared: Record<string, AnchorMeta>) {
+  const first = (kind: string) => Object.keys(declared).find((n) => declared[n].kind === kind);
+  const vp = anchors.get(first("viewpoint") ?? "") ?? new THREE.Vector3(0, 1.6, 4.5);
+  const look = anchors.get(first("point") ?? "") ?? new THREE.Vector3(0, 1, -1);
   camera.position.copy(vp);
-  camera.lookAt(0, 1, -1);
+  camera.lookAt(look);
 }
 
 export function CameraDirector({ move, anchors, bus }: { move: CameraMove | null; anchors: AnchorRegistry; bus: EventBus }) {
@@ -39,10 +43,12 @@ export function CameraDirector({ move, anchors, bus }: { move: CameraMove | null
         look: target,
       });
     } else {
+      // a component can frame its own spots: a viewpoint anchor "<spot>.view" is where the camera ends up
+      const framed = cue.to ? anchors.get(`${cue.to}.view`)?.clone() : undefined;
       const away = start.clone().sub(target).setY(0).normalize();
       const distance = kind === "slow_push" ? 2.4 : kind === "rise_reveal" ? 3.2 : 1.6;
       const lift = kind === "rise_reveal" ? 1.4 : 0.45;
-      const end = target.clone().add(away.multiplyScalar(distance)).add(up.clone().multiplyScalar(lift));
+      const end = framed ?? target.clone().add(away.multiplyScalar(distance)).add(up.clone().multiplyScalar(lift));
       const from = kind === "rise_reveal" ? start.clone().setY(Math.max(0.6, start.y - 0.8)) : start;
       path = (t) => ({ pos: from.clone().lerp(end, t), look: startLook.clone().lerp(target, t) });
     }

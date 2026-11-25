@@ -32,7 +32,7 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
   useEffect(() => {
     const check = () => {
       if (!ready && Object.keys(env.anchors).every((n) => anchors.has(n))) {
-        initialView(anchors, camera);
+        initialView(anchors, camera, env.anchors);
         setReady(true);
       }
     };
