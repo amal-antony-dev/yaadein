@@ -1,7 +1,6 @@
 // M0.2 placeholders: stand-ins for real kit components (M0.3), honouring the same contract. Environments register
 // their declared anchors; props are boxes sized to their footprint; effects are seeded particles. Every position
 // below is fixed per anchor name, so placement is deterministic.
-import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -27,7 +26,7 @@ export function layoutAnchors(entry: KitEntry): Record<string, Vec3> {
   return out;
 }
 
-export function PlaceholderEnv({ entry, look, debug }: { entry: KitEntry; look: Look; debug: boolean }) {
+export function PlaceholderEnv({ entry, look }: { entry: KitEntry; look: Look; debug?: boolean }) {
   const spots = useMemo(() => layoutAnchors(entry), [entry]);
   return (
     <group>
@@ -55,7 +54,6 @@ export function PlaceholderEnv({ entry, look, debug }: { entry: KitEntry; look: 
                 <meshStandardMaterial color={look.floor} />
               </mesh>
             )}
-            {debug && <Html center className="debug-anchor">{name}</Html>}
           </Anchor>
         );
       })}

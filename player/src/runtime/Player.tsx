@@ -3,6 +3,7 @@
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleContext } from "./materials";
 import { maxDpr, type Quality } from "./quality";
 import { EventBus, SceneStore, useSceneState } from "./sceneState";
 import { SceneView } from "./SceneView";
@@ -62,8 +63,10 @@ export function Player({ script, manifest, quality, debug }: { script: Script; m
         <ambientLight color={look.ambient.color} intensity={look.ambient.intensity} />
         <directionalLight color={look.sun.color} intensity={look.sun.intensity} position={look.sun.position} />
         <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
-        <SceneView key={scene.id} scene={scene} store={store} bus={bus} look={look} quality={quality}
-                   manifest={manifest} debug={debug} onReady={onReady} />
+        <StyleContext.Provider value={{ style: script.theme.style, look }}>
+          <SceneView key={scene.id} scene={scene} store={store} bus={bus} look={look} style={script.theme.style}
+                     quality={quality} manifest={manifest} debug={debug} onReady={onReady} />
+        </StyleContext.Provider>
       </Canvas>
 
       <div className="screen-texts">
@@ -84,7 +87,7 @@ export function Player({ script, manifest, quality, debug }: { script: Script; m
       )}
       {phase.kind === "ending" && script.ending && (
         <div className="ending" data-testid="ending">
-          <div className="letter">
+          <div className={`letter text-${kitName(script.ending.style)}`}>
             <p className="letter-body">{manifest.editables[script.ending.text]?.value}</p>
             {script.ending.then && <p className="signoff">{manifest.editables[script.ending.then]?.value}</p>}
           </div>

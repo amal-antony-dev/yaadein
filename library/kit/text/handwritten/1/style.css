@@ -1,0 +1,19 @@
+/* kit:text/handwritten@1: short lines written in the scene, in a bundled handwriting font (Caveat, OFL). */
+@font-face {
+  font-family: "Yaadein Caveat";
+  src: url("./fonts/caveat-latin-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+.text-handwritten {
+  font-family: "Yaadein Caveat", "Segoe Print", "Bradley Hand", cursive;
+  font-weight: 500;
+  font-size: clamp(1.5rem, 3.6vw, 2.2rem);
+  line-height: 1.15;
+  width: max-content;            /* text placed in 3D has no container width: size to the text, wrap at the max */
+  max-width: min(22rem, 70vw);
+  white-space: normal;
+  text-align: center;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}

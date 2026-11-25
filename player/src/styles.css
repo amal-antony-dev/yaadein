@@ -10,9 +10,6 @@ body { -webkit-font-smoothing: antialiased; }
 .screen-texts > div { text-align: center; }
 
 .text { margin: 0 auto; max-width: min(36rem, 90vw); line-height: 1.4; animation: appear 900ms ease both; }
-.text-caption { font-size: clamp(1.05rem, 2.6vw, 1.4rem); text-shadow: 0 1px 12px rgba(0,0,0,.55); }
-.text-handwritten { font-family: "Segoe Print", "Bradley Hand", "Comic Neue", cursive; font-size: clamp(1.1rem, 3vw, 1.6rem);
-  white-space: nowrap; text-shadow: 0 1px 10px rgba(0,0,0,.6); }
 @keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 .hint { font: 600 12px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff;
@@ -33,10 +30,6 @@ body { -webkit-font-smoothing: antialiased; }
 
 .ending { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.35);
   animation: appear 1.2s ease both; overflow: auto; }
-.letter { max-width: 34rem; background: #fbf6ec; color: #2b2520; padding: clamp(24px, 5vw, 48px); border-radius: 6px;
-  box-shadow: 0 18px 60px rgba(0,0,0,.35); }
-.letter-body { white-space: pre-wrap; font-size: clamp(1rem, 2.4vw, 1.2rem); line-height: 1.6; margin: 0; }
-.signoff { margin: 1.5em 0 0; text-align: right; font-style: italic; }
 
 .fallback { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 32px; gap: 8px; }
 .error { font: 16px system-ui, sans-serif; padding: 32px; text-align: center; }

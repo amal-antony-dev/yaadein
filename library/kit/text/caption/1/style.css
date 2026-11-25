@@ -1,0 +1,6 @@
+/* kit:text/caption@1: a clean caption over the scene, in the theme's font. */
+.text-caption {
+  font-size: clamp(1.05rem, 2.6vw, 1.4rem);
+  line-height: 1.4;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55);
+}

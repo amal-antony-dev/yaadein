@@ -2,7 +2,7 @@
 // effects, effect cues, anchored texts and the camera. Taps and holds on props become scene events.
 import { Html } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { PlaceholderEnv, PlaceholderGlow, PlaceholderParticles, PlaceholderProp } from "../kit/placeholders";
 import { registry } from "../kit/registry.generated";
@@ -17,10 +17,11 @@ import { kitName } from "./types";
 
 const SCREEN = /^screen\./;
 
-export function SceneView({ scene, store, bus, look, quality, manifest, debug, onReady }: {
-  scene: Scene; store: SceneStore; bus: EventBus; look: Look; quality: Quality; manifest: Manifest;
+export function SceneView({ scene, store, bus, look, style, quality, manifest, debug, onReady }: {
+  scene: Scene; store: SceneStore; bus: EventBus; look: Look; style: string; quality: Quality; manifest: Manifest;
   debug: boolean; onReady: () => () => void;
 }) {
+  const base = { look, style, quality };
   const anchors = useMemo(() => new AnchorRegistry(), [scene.id]);
   const state = useSceneState(store);
   const { camera, size } = useThree();
@@ -55,22 +56,39 @@ export function SceneView({ scene, store, bus, look, quality, manifest, debug, o
 
   return (
     <AnchorContext.Provider value={anchors}>
-      <PlaceholderEnv entry={env} look={look} debug={debug} />
+      <Suspense fallback={null}>
+        {env.component
+          ? <env.component {...base} params={scene.environment.params ?? {}} seed={scene.id} />
+          : <PlaceholderEnv entry={env} look={look} debug={debug} />}
+      </Suspense>
+      {debug && ready && <AnchorLabels anchors={anchors} />}
       {ready && (scene.props ?? []).map((p) => {
         const at = anchors.get(p.at)!.clone().add(new THREE.Vector3(...(p.offset ?? [0, 0, 0])));
         return (
           <group key={p.id} position={at}>
             <Interactive id={p.id} bus={bus} hint={state.hints[p.id]}>
-              <PlaceholderProp name={p.id} entry={registry[p.use]} look={look} animation={state.animations[p.id]}
-                               highlighted={!!state.hints[p.id]} />
+              <Suspense fallback={null}>
+                {registry[p.use].component
+                  ? (() => { const C = registry[p.use].component!;
+                      return <C {...base} params={p.params ?? {}} seed={`${scene.id}:${p.id}`}
+                                animation={state.animations[p.id]} highlighted={!!state.hints[p.id]} />; })()
+                  : <PlaceholderProp name={p.id} entry={registry[p.use]} look={look} animation={state.animations[p.id]}
+                                     highlighted={!!state.hints[p.id]} />}
+              </Suspense>
             </Interactive>
           </group>
         );
       })}
-      {(scene.effects ?? []).map((e, i) => (
-        <PlaceholderParticles key={i} seed={`${scene.id}:${i}`} density={e.params?.density as string} quality={quality}
-                              color={kitName(e.use) === "fireflies" ? "#fff3a0" : look.text} />
-      ))}
+      {(scene.effects ?? []).map((e, i) => {
+        const C = registry[e.use].component;
+        return (
+          <Suspense key={i} fallback={null}>
+            {C ? <C {...base} params={e.params ?? {}} seed={`${scene.id}:fx${i}`} />
+               : <PlaceholderParticles seed={`${scene.id}:${i}`} density={e.params?.density as string} quality={quality}
+                                       color={kitName(e.use) === "fireflies" ? "#fff3a0" : look.text} />}
+          </Suspense>
+        );
+      })}
       {ready && state.effects.map(({ cue, key }) => (
         <PlaceholderGlow key={key} at={anchors.get(cue.target ?? "")?.clone() ?? new THREE.Vector3(0, 1, -1)}
                          color={look.accent} onDone={() => bus.emit("effect_done")} />
@@ -83,4 +101,9 @@ export function SceneView({ scene, store, bus, look, quality, manifest, debug, o
       {ready && <CameraDirector move={state.camera} anchors={anchors} bus={bus} />}
     </AnchorContext.Provider>
   );
+}
+
+/** ?debug: show every registered anchor's name where it is. */
+function AnchorLabels({ anchors }: { anchors: AnchorRegistry }) {
+  return <>{anchors.names().map((n) => <Html key={n} center position={anchors.get(n)} className="debug-anchor">{n}</Html>)}</>;
 }

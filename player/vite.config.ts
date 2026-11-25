@@ -26,6 +26,7 @@ function serveGift(req: IncomingMessage, res: ServerResponse, next: () => void) 
 
 export default defineConfig({
   plugins: [react(), devGift()],
+  resolve: { alias: { "@yaadein/runtime": path.resolve(import.meta.dirname, "src/runtime/kit-api.ts") } },
   build: { target: "es2022", sourcemap: true },
   server: { port: 5173 },
 });

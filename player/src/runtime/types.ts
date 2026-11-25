@@ -1,3 +1,4 @@
+import type React from "react";
 // Mirrors yaadein/core/schemas/scene.py (the Python side validates; the player trusts a validated script).
 
 export type Vec3 = [number, number, number];
@@ -36,6 +37,7 @@ export interface AnchorMeta { kind: "surface" | "point" | "viewpoint"; size?: [n
 export interface KitEntry {
   kind: "env" | "prop" | "fx" | "cam" | "text" | "transition" | "music";
   anchors: Record<string, AnchorMeta>; footprint: [number, number] | null; animations: string[];
+  component?: React.ComponentType<any>;   // the real component (lazy); absent = placeholder
 }
 
 export const kitName = (ref: string) => ref.split("/")[1].split("@")[0];   // kit:cam/dolly@1 -> dolly
