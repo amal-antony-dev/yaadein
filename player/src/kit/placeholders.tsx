@@ -63,9 +63,8 @@ export function PlaceholderEnv({ entry, look, debug }: { entry: KitEntry; look: 
   );
 }
 
-export function PlaceholderProp({ entry, look, animation, hint, onPointerDown, onPointerUp, name }: {
-  entry: KitEntry; look: Look; animation?: { name: string; key: number }; hint?: string; name: string;
-  onPointerDown: () => void; onPointerUp: () => void;
+export function PlaceholderProp({ entry, look, animation, highlighted, name }: {
+  entry: KitEntry; look: Look; animation?: { name: string; key: number }; highlighted: boolean; name: string;
 }) {
   const [w, d] = entry.footprint ?? [0.2, 0.2];
   const mesh = useRef<THREE.Mesh>(null);
@@ -79,18 +78,10 @@ export function PlaceholderProp({ entry, look, animation, hint, onPointerDown, o
     mesh.current.position.y = 0.06 + bounce * 0.2;
   });
   return (
-    <group>
-      <mesh ref={mesh} name={`prop:${name}`} onPointerDown={(e) => (e.stopPropagation(), onPointerDown())}
-            onPointerUp={(e) => (e.stopPropagation(), onPointerUp())}>
-        <boxGeometry args={[w, 0.12, d]} />
-        <meshStandardMaterial color={look.accent} emissive={look.accent} emissiveIntensity={hint ? 0.35 : 0.1} />
-      </mesh>
-      {hint && (
-        <Html center position={[0, 0.35, 0]}>
-          <span className="hint" data-testid={`hint-${name}`}>{hint === "hold" ? "hold" : "tap"}</span>
-        </Html>
-      )}
-    </group>
+    <mesh ref={mesh} name={`prop:${name}`}>
+      <boxGeometry args={[w, 0.12, d]} />
+      <meshStandardMaterial color={look.accent} emissive={look.accent} emissiveIntensity={highlighted ? 0.35 : 0.1} />
+    </mesh>
   );
 }
 

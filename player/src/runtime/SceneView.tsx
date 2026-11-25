@@ -2,19 +2,19 @@
 // effects, effect cues, anchored texts and the camera. Taps and holds on props become scene events.
 import { Html } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { PlaceholderEnv, PlaceholderGlow, PlaceholderParticles, PlaceholderProp } from "../kit/placeholders";
 import { registry } from "../kit/registry.generated";
 import { AnchorContext, AnchorRegistry } from "./anchors";
 import { CameraDirector, initialView } from "./camera";
+import { Interactive } from "./Interactive";
 import type { Quality } from "./quality";
 import { useSceneState, type EventBus, type SceneStore } from "./sceneState";
 import type { Look } from "./theme";
 import type { Manifest, Scene } from "./types";
 import { kitName } from "./types";
 
-const HOLD_MS = 700;
 const SCREEN = /^screen\./;
 
 export function SceneView({ scene, store, bus, look, quality, manifest, debug, onReady }: {
@@ -53,14 +53,6 @@ export function SceneView({ scene, store, bus, look, quality, manifest, debug, o
     };
   }, [ready, camera, size, scene, anchors]);
 
-  const holdTimer = useRef<number | undefined>(undefined);
-  const held = useRef(false);
-  const down = (id: string) => {
-    held.current = false;
-    holdTimer.current = window.setTimeout(() => { held.current = true; bus.emit(`hold:${id}`); }, HOLD_MS);
-  };
-  const upHandler = (id: string) => { clearTimeout(holdTimer.current); if (!held.current) bus.emit(`tap:${id}`); };
-
   return (
     <AnchorContext.Provider value={anchors}>
       <PlaceholderEnv entry={env} look={look} debug={debug} />
@@ -68,8 +60,10 @@ export function SceneView({ scene, store, bus, look, quality, manifest, debug, o
         const at = anchors.get(p.at)!.clone().add(new THREE.Vector3(...(p.offset ?? [0, 0, 0])));
         return (
           <group key={p.id} position={at}>
-            <PlaceholderProp name={p.id} entry={registry[p.use]} look={look} animation={state.animations[p.id]}
-                             hint={state.hints[p.id]} onPointerDown={() => down(p.id)} onPointerUp={() => upHandler(p.id)} />
+            <Interactive id={p.id} bus={bus} hint={state.hints[p.id]}>
+              <PlaceholderProp name={p.id} entry={registry[p.use]} look={look} animation={state.animations[p.id]}
+                               highlighted={!!state.hints[p.id]} />
+            </Interactive>
           </group>
         );
       })}

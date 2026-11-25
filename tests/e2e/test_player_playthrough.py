@@ -71,9 +71,9 @@ def test_the_gift_plays_start_to_finish(player_url, viewport):
                 page.wait_for_function(f"window.__yaadein.events.slice({seen}).includes('camera_done')", timeout=30000)
             for trigger in interactions:
                 kind, prop = trigger.split(":")
-                page.wait_for_selector(f'[data-testid="hint-{prop}"]', timeout=15000)
-                pos = page.evaluate(f"window.__yaadein.propScreen({json.dumps(prop)})")
-                page.mouse.move(pos["x"], pos["y"])
+                hint = page.wait_for_selector(f'[data-testid="hint-{prop}"]', timeout=15000)
+                box = hint.bounding_box()   # press the label itself, as a person would
+                page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
                 page.mouse.down()
                 time.sleep(0.9 if kind == "hold" else 0.05)
                 page.mouse.up()
@@ -93,3 +93,18 @@ def test_the_gift_plays_start_to_finish(player_url, viewport):
         page.screenshot(path=str(SCREENS / f"{label}-ending.png"))
         browser.close()
     assert not [e for e in errors if "WebGL" not in e and "GPU stall" not in e], errors
+
+
+def test_a_slightly_missed_tap_still_counts(player_url):
+    """The touch area is bigger than the prop: a click 25px off its centre still taps it."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.goto(f"{player_url}/?quality=low")
+        page.wait_for_selector('[data-testid="hint-snack"]', timeout=20000)
+        page.wait_for_function("window.__yaadein.events.includes('camera_done')", timeout=20000)
+        pos = page.evaluate("window.__yaadein.propScreen('snack')")
+        page.mouse.click(pos["x"] + 25, pos["y"] + 10)
+        page.wait_for_function("window.__yaadein.events.includes('tap:snack')", timeout=5000)
+        browser.close()
