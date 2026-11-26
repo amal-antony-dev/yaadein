@@ -32,6 +32,9 @@
     "cliff_edge": {
       "kind": "point"
     },
+    "cliff_edge.view": {
+      "kind": "viewpoint"
+    },
     "sky": {
       "kind": "surface",
       "size": [

@@ -57,6 +57,8 @@ def test_the_gift_plays_start_to_finish(player_url, viewport):
         page = browser.new_page(viewport=viewport)
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        outside = []   # a gift never loads anything from another host (fonts, models, decoders, music: all ours)
+        page.on("request", lambda r: outside.append(r.url) if not r.url.startswith((player_url, "data:", "blob:")) else None)
         page.goto(f"{player_url}/?quality=low")
         page.wait_for_function("window.__yaadein && window.__yaadein.ready", timeout=20000)
 
@@ -91,7 +93,11 @@ def test_the_gift_plays_start_to_finish(player_url, viewport):
         assert not page.query_selector(".screen-texts .text"), "scene texts must be cleared at the ending"
         time.sleep(1.5)
         page.screenshot(path=str(SCREENS / f"{label}-ending.png"))
+        page.click(".credits-toggle")
+        credits = page.inner_text("[data-testid=credits]")
+        assert "Poly Pizza" in credits and "Gymnopédie" in credits and "Caveat" in credits, credits
         browser.close()
+    assert not outside, f"requests to other hosts: {outside}"
     assert not [e for e in errors if "WebGL" not in e and "GPU stall" not in e], errors
 
 

@@ -2,7 +2,7 @@
   "id": "kit:music/soft_piano_1",
   "version": 1,
   "kind": "music",
-  "description": "Soft, warm solo piano, about 2.5 minutes, loops.",
+  "description": "Soft, slow solo piano (Satie, Gymnopédie No. 1), about 3 minutes, loops.",
   "params": {
     "type": "object",
     "properties": {},

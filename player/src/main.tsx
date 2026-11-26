@@ -17,6 +17,8 @@ async function main() {
       fetch("/gift/manifest.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error("manifest.json missing")))) as Promise<Manifest>,
     ]);
     const debug = new URLSearchParams(location.search).has("debug");
+    const style = new URLSearchParams(location.search).get("style");   // local preview only: try another style
+    if (style) script.theme = { ...script.theme, style };
     root.render(webglAvailable() && !new URLSearchParams(location.search).has("2d")
       ? <Player script={script} manifest={manifest} quality={detectQuality()} debug={debug} />
       : <Fallback2D script={script} manifest={manifest} />);

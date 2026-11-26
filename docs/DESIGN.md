@@ -237,6 +237,15 @@ call is a harness signal.
 - **Framing anchors:** a component may declare a viewpoint anchor named `<spot>.view`; a camera move to `<spot>`
   then ends there, so whoever builds a component also decides how its spots are framed (no seat back in the way).
   Without one, the end position is computed from the direction of travel.
+- **Effect cues:** an `effect` cue targets an anchor or a prop; the runtime renders the effect there and reports
+  `effect_done` after the cue's `seconds` (default 2.5), so timing never depends on the effect's own code.
+- **Kit models:** a component may ship small GLB files (`models/`, meshopt-compressed, never Draco, so nothing loads
+  from a CDN) and draw them with `<KitModel>`, which fits them to a height and repaints them in the gift's style.
+  Models come from Poly Pizza (CC0 only) through `core/polypizza.py`, which records each in `assets.json`.
+- **Credits:** every asset a gift uses (fonts, models, music) is credited on the ending screen from the components'
+  `assets.json`; Poly Pizza models are named as provided by Poly Pizza, with a link.
+- **Music:** a music component ships its audio file and plays it through the runtime's `<MusicTrack>`; sound starts
+  at the first tap (browser rule), fades in, loops, has a mute button and goes quiet while the tab is hidden.
 - **Everything is deterministic at run time:** seeded randomness for particles, time-based animation. The player
   is an interpreter with no AI in it.
 - **Colours and theme** come from the Director's theme, which components read through the runtime. **Physics**

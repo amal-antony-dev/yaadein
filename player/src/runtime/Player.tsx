@@ -2,7 +2,8 @@
 // and event bus; the canvas content is in SceneView, screen text and controls are DOM overlays.
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { registry } from "../kit/registry.generated";
 import { Credits } from "./Credits";
 import { StyleContext } from "./materials";
 import { maxDpr, type Quality } from "./quality";
@@ -25,6 +26,8 @@ export function Player({ script, manifest, quality, debug }: { script: Script; m
   const store = useMemo(() => new SceneStore(), [index]);
   const bus = useMemo(() => new EventBus(), [index]);
   const state = useSceneState(store);
+  const [muted, setMuted] = useState(false);
+  const Music = script.theme.music ? registry[script.theme.music.use]?.component : undefined;
 
   useEffect(() => {
     const hook = (window as any).__yaadein;
@@ -94,6 +97,14 @@ export function Player({ script, manifest, quality, debug }: { script: Script; m
           </div>
           <Credits script={script} />
         </div>
+      )}
+      {Music && (
+        <>
+          <Suspense fallback={null}><Music volume={script.theme.music!.volume ?? 0.6} muted={muted} /></Suspense>
+          <button className="mute" data-testid="mute" aria-label={muted ? "Sound on" : "Sound off"} onClick={() => setMuted(!muted)}>
+            {muted ? "♪ off" : "♪ on"}
+          </button>
+        </>
       )}
       {debug && <div className="debug">scene: {phase.kind === "ending" ? "ending" : scene.id} · quality: {quality}</div>}
     </div>

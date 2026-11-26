@@ -36,8 +36,9 @@ export default function CliffViewpoint({ params, seed, quality }: EnvProps<Param
         <meshBasicMaterial color={look.sun} transparent opacity={0.25} fog={false} depthWrite={false} />
       </mesh>
 
-      {/* the sea, far below */}
+      {/* the sea, far below, with the sun's path on the water */}
       <Sea color={look.sea} waves={params.sea === "waves"} quality={quality} />
+      {time !== "day" && <SunGlints color={look.sun} seed={seed} />}
 
 
       {/* the cliff top: a grassy plateau that ends at the edge, with a rocky face falling to the sea */}
@@ -55,6 +56,8 @@ export default function CliffViewpoint({ params, seed, quality }: EnvProps<Param
       <Anchor name="cliff_path" position={[0, 1.6, 6]} />
       {/* eye height at the edge, so a camera moving here looks out to sea, not down at the grass */}
       <Anchor name="cliff_edge" position={[0, 1.1, -1.4]} />
+      {/* where a camera move to the edge ends: standing just back from it, eyes on the horizon */}
+      <Anchor name="cliff_edge.view" position={[0, 1.55, 0.7]} />
       {/* low enough in the sky to be on screen from the edge */}
       <Anchor name="sky" position={[0, 2.6, -12]} />
       <Anchor name="edge_rock" position={[0.9, 0.42, -1.15]} />
@@ -78,5 +81,32 @@ function Sea({ color, waves, quality }: { color: string; waves: boolean; quality
       <planeGeometry args={[400, 160, segments, segments / 2]} />
       <meshStandardMaterial color={color} roughness={0.75} metalness={0} emissive={color} emissiveIntensity={0.45} flatShading />
     </mesh>
+  );
+}
+
+/** the sun's path on the water: thin bright strips on a line from under the sun towards the viewer, shimmering */
+function SunGlints({ color, seed }: { color: string; seed: string }) {
+  const strips = useMemo(() => {
+    const r = rng(`${seed}:glints`);
+    return Array.from({ length: 26 }, () => {
+      const z = -118 + r() * 70;                         // from the horizon towards the cliff
+      const spread = 2 + (z + 118) * 0.06;               // wider as it comes closer
+      return { x: 38 * (z / -120) + (r() - 0.5) * spread, z, w: 1.5 + r() * 4, phase: r() * 6.283 };
+    });
+  }, [seed]);
+  const refs = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame(({ clock }) => strips.forEach((g, i) => {
+    const m = refs.current[i];
+    if (m) (m.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.35 * Math.max(0, Math.sin(clock.elapsedTime * 1.3 + g.phase));
+  }));
+  return (
+    <group position={[0, -11.3, 0]}>
+      {strips.map((g, i) => (
+        <mesh key={i} ref={(m) => { refs.current[i] = m; }} rotation-x={-Math.PI / 2} position={[g.x, 0, g.z]}>
+          <planeGeometry args={[g.w, 1.1]} />
+          <meshBasicMaterial color={color} transparent opacity={0.4} fog={false} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
   );
 }

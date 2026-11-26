@@ -4,6 +4,8 @@ export { Anchor } from "./anchors";
 export { StyledMaterial, useStyle, type ColorRole } from "./materials";
 export { KitModel } from "./model";
 export { rng } from "./rng";
+export { softDot, wrapAroundView } from "./textures";
+export { particleScale } from "./quality";
 export type { Quality } from "./quality";
 export type { Look } from "./theme";
 
@@ -21,8 +23,13 @@ export interface PropProps<P = Record<string, any>> extends Base<P> {
   highlighted: boolean;
 }
 
-/** A scene-wide effect (particles, weather...). */
-export type FxProps<P = Record<string, any>> = Base<P>;
+/** An effect. Scene-wide (particles, weather...) when listed in a scene's effects; or played by an "effect" cue, then
+ *  `at` is the cue's target (an anchor or a prop) and `seconds` how long it plays (the runtime reports effect_done). */
+export interface FxProps<P = Record<string, any>> extends Base<P> {
+  at?: [number, number, number];
+  seconds?: number;
+}
 
 export { useSceneFog } from "./fog";
 export { GradientSky } from "./sky";
+export { MusicTrack, type MusicProps } from "./music";

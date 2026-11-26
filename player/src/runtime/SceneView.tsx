@@ -99,10 +99,15 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
           </Suspense>
         );
       })}
-      {ready && state.effects.map(({ cue, key }) => (
-        <PlaceholderGlow key={key} at={targetOf(cue.target)}
-                         color={look.accent} onDone={() => bus.emit("effect_done")} />
-      ))}
+      {ready && state.effects.map(({ cue, key }) => {
+        const C = registry[cue.use ?? ""]?.component, at = targetOf(cue.target), seconds = cue.seconds ?? 2.5;
+        return C
+          ? <Suspense key={key} fallback={null}>
+              <C {...base} params={cue.params ?? {}} seed={`${scene.id}:cue${key}`} at={at.toArray()} seconds={seconds} />
+              <AfterSeconds seconds={seconds} onDone={() => bus.emit("effect_done")} />
+            </Suspense>
+          : <PlaceholderGlow key={key} at={at} color={look.accent} onDone={() => bus.emit("effect_done")} />;
+      })}
       {ready && state.texts.filter((t) => !SCREEN.test(t.on)).map((t) => (
         <Html key={t.id} center position={anchors.get(t.on)}>
           <p className={`text text-${kitName(t.style)}`} data-testid={`text-${t.id}`}>{manifest.editables[t.id]?.value}</p>
@@ -116,4 +121,10 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
 /** ?debug: show every registered anchor's name where it is. */
 function AnchorLabels({ anchors }: { anchors: AnchorRegistry }) {
   return <>{anchors.names().map((n) => <Html key={n} center position={anchors.get(n)} className="debug-anchor">{n}</Html>)}</>;
+}
+
+/** Calls onDone once, `seconds` after it mounts (the runtime, not the effect, decides when an effect cue is done). */
+function AfterSeconds({ seconds, onDone }: { seconds: number; onDone: () => void }) {
+  useEffect(() => { const t = window.setTimeout(onDone, seconds * 1000); return () => clearTimeout(t); }, []);
+  return null;
 }

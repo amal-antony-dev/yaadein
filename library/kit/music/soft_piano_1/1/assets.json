@@ -1,0 +1,13 @@
+[
+  {
+    "file": "audio/gymnopedie_1.mp3",
+    "what": "Gymnopédie No. 1 (Erik Satie), solo piano",
+    "title": "Gymnopédie No. 1",
+    "author": "Erik Satie (composer), Robin Alciatore (performer), via Musopen",
+    "licence": "Public domain",
+    "source": "https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg",
+    "via": "Musopen (https://musopen.org) and Wikimedia Commons",
+    "downloaded": "2026-11-27",
+    "processing": "loudness normalised to -20 LUFS, 2 s fade in, 3.5 s fade out, mono 64 kbps MP3"
+  }
+]

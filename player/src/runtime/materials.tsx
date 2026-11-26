@@ -15,14 +15,14 @@ export function useStyle(): StyleInfo {
 }
 
 const FIXED: Partial<Record<ColorRole, string>> = { wood: "#8a5a3b", fabric: "#9c4f4f", metal: "#9aa3ad", glass: "#bfe3ff",
-                                                     plant: "#4f8f4a", light: "#ffd27a" };
+                                                     plant: "#3f8c55", light: "#ffd27a" };
 
 export function roleColor(look: Look, role: ColorRole): THREE.Color {
   const theme: Partial<Record<ColorRole, string>> = { base: look.background, floor: look.floor, wall: look.wall,
                                                      accent: look.accent, text: look.text };
   const c = new THREE.Color(theme[role] ?? FIXED[role] ?? look.wall);
   // fixed colours lean a little towards the palette so everything belongs to the same picture
-  if (!theme[role]) c.lerp(new THREE.Color(look.accent), 0.12);
+  if (!theme[role]) c.lerp(new THREE.Color(look.accent), role === "plant" ? 0.05 : 0.1);
   return c;
 }
 
