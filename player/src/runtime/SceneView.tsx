@@ -41,6 +41,16 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
   }, [anchors, env, ready]);
   useEffect(() => (ready ? onReady() : undefined), [ready]);   // onReady starts the timeline; its cleanup stops timers
 
+  // where an effect cue's target is: an anchor, or a prop (a little above its anchor)
+  const targetOf = (name?: string) => {
+    if (!name) return new THREE.Vector3(0, 1, -1);
+    const a = anchors.get(name);
+    if (a) return a.clone();
+    const p = scene.props?.find((x) => x.id === name);
+    const at = p && anchors.get(p.at);
+    return at ? at.clone().add(new THREE.Vector3(...(p!.offset ?? [0, 0, 0]))).add(new THREE.Vector3(0, 0.25, 0)) : new THREE.Vector3(0, 1, -1);
+  };
+
   // test hook: where a prop is on screen right now, so automated play-throughs click it like a person would
   useEffect(() => {
     const hook = (window as any).__yaadein;
@@ -90,7 +100,7 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
         );
       })}
       {ready && state.effects.map(({ cue, key }) => (
-        <PlaceholderGlow key={key} at={anchors.get(cue.target ?? "")?.clone() ?? new THREE.Vector3(0, 1, -1)}
+        <PlaceholderGlow key={key} at={targetOf(cue.target)}
                          color={look.accent} onDone={() => bus.emit("effect_done")} />
       ))}
       {ready && state.texts.filter((t) => !SCREEN.test(t.on)).map((t) => (

@@ -2,6 +2,7 @@
 // Keep it small and stable: every published gift pins a player version, and components are written against this.
 export { Anchor } from "./anchors";
 export { StyledMaterial, useStyle, type ColorRole } from "./materials";
+export { KitModel } from "./model";
 export { rng } from "./rng";
 export type { Quality } from "./quality";
 export type { Look } from "./theme";

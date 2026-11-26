@@ -1,6 +1,6 @@
 // The gift's style (theme.style) as materials. Components ask for a colour ROLE and get the right material for the
 // style, so the same component looks low-poly, toon or pastel without changing its code.
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import type { Look } from "./theme";
 
@@ -36,19 +36,26 @@ function gradient(): THREE.DataTexture {
   return toonGradient;
 }
 
+/** The style's material for a colour, as an object (for loaded models). Same rules as <StyledMaterial>. */
+export function styledMaterial(color: THREE.Color, style: string, opts: { emissive?: number; opacity?: number; metal?: boolean } = {}): THREE.Material {
+  const c = style === "pastel" ? color.clone().lerp(new THREE.Color("#ffffff"), 0.35) : color.clone();
+  const opacity = opts.opacity ?? 1;
+  const common = { color: c, emissive: c, emissiveIntensity: opts.emissive ?? 0, transparent: opacity < 1, opacity };
+  if (style === "toon") return new THREE.MeshToonMaterial({ ...common, gradientMap: gradient() });
+  return new THREE.MeshStandardMaterial({ ...common, flatShading: style === "low_poly", roughness: style === "pastel" ? 1 : 0.85,
+                                          metalness: opts.metal ? 0.4 : 0 });
+}
+
 /** <mesh><boxGeometry/><StyledMaterial role="wood" /></mesh> */
 export function StyledMaterial({ role, emissive = 0, opacity = 1 }: { role: ColorRole; emissive?: number; opacity?: number }) {
   const { style, look } = useStyle();
-  const color = useMemo(() => {
-    const c = roleColor(look, role);
-    return style === "pastel" ? c.clone().lerp(new THREE.Color("#ffffff"), 0.35) : c;
-  }, [look, role, style]);
   const transparent = opacity < 1 || role === "glass";
   const alpha = role === "glass" ? Math.min(opacity, 0.35) : opacity;
-  if (style === "toon")
-    return <meshToonMaterial color={color} gradientMap={gradient()} emissive={color} emissiveIntensity={emissive}
-                             transparent={transparent} opacity={alpha} />;
-  return <meshStandardMaterial color={color} flatShading={style === "low_poly"} roughness={style === "pastel" ? 1 : 0.85}
-                               metalness={role === "metal" ? 0.4 : 0} emissive={color} emissiveIntensity={emissive}
-                               transparent={transparent} opacity={alpha} />;
+  const material = useMemo(() => {
+    const m = styledMaterial(roleColor(look, role), style, { emissive, opacity: alpha, metal: role === "metal" });
+    m.transparent = transparent;
+    return m;
+  }, [look, role, style, emissive, alpha, transparent]);
+  useEffect(() => () => material.dispose(), [material]);
+  return <primitive object={material} attach="material" />;
 }

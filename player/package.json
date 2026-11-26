@@ -20,6 +20,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "4.5.1",
     "@types/howler": "2.2.13",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

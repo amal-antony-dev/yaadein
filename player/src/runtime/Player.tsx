@@ -3,6 +3,7 @@
 import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Credits } from "./Credits";
 import { StyleContext } from "./materials";
 import { maxDpr, type Quality } from "./quality";
 import { EventBus, SceneStore, useSceneState } from "./sceneState";
@@ -91,6 +92,7 @@ export function Player({ script, manifest, quality, debug }: { script: Script; m
             <p className="letter-body">{manifest.editables[script.ending.text]?.value}</p>
             {script.ending.then && <p className="signoff">{manifest.editables[script.ending.then]?.value}</p>}
           </div>
+          <Credits script={script} />
         </div>
       )}
       {debug && <div className="debug">scene: {phase.kind === "ending" ? "ending" : scene.id} · quality: {quality}</div>}

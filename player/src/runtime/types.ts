@@ -40,4 +40,6 @@ export interface KitEntry {
   component?: React.ComponentType<any>;   // the real component (lazy); absent = placeholder
 }
 
+export interface Credit { what: string; author: string; licence: string; source: string; via: string | null }
+
 export const kitName = (ref: string) => ref.split("/")[1].split("@")[0];   // kit:cam/dolly@1 -> dolly

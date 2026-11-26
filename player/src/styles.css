@@ -37,3 +37,10 @@ body { -webkit-font-smoothing: antialiased; }
   padding: 4px 8px; border-radius: 4px; }
 .debug-anchor { font: 10px ui-monospace, monospace; color: #fff; background: rgba(0,0,0,.55); padding: 1px 4px; border-radius: 3px;
   white-space: nowrap; pointer-events: none; }
+
+/* credits on the ending screen: small and out of the way */
+.credits { position: fixed; right: 14px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: min(420px, 80vw);
+           font: 12px/1.5 system-ui, sans-serif; color: rgba(255,255,255,.75); text-align: right; }
+.credits-toggle { background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 4px; }
+.credits ul { list-style: none; margin: 6px 0 0; padding: 10px 12px; background: rgba(0,0,0,.55); border-radius: 8px; text-align: left; }
+.credits a { color: inherit; }

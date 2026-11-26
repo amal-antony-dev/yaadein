@@ -1,0 +1,41 @@
+[
+  {
+    "file": "models/plant_terracotta.glb",
+    "what": "potted plant, terracotta pot",
+    "title": "Potted plant",
+    "author": "scaranto",
+    "licence": "CC0 1.0",
+    "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://poly.pizza/m/auhzQHajHd",
+    "via": "Poly Pizza (https://poly.pizza)",
+    "downloaded": "2026-11-27",
+    "triangles": 240,
+    "kb": 9
+  },
+  {
+    "file": "models/plant_leafy.glb",
+    "what": "leafy potted plant, red pot",
+    "title": "Potted Plant",
+    "author": "CreativeTrio",
+    "licence": "CC0 1.0",
+    "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://poly.pizza/m/GJ3Bm5FDE4",
+    "via": "Poly Pizza (https://poly.pizza)",
+    "downloaded": "2026-11-27",
+    "triangles": 390,
+    "kb": 17
+  },
+  {
+    "file": "models/plant_monstera.glb",
+    "what": "monstera houseplant, dark pot",
+    "title": "Houseplant",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://poly.pizza/m/bfLOqIV5uP",
+    "via": "Poly Pizza (https://poly.pizza)",
+    "downloaded": "2026-11-27",
+    "triangles": 449,
+    "kb": 8
+  }
+]

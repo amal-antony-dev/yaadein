@@ -34,14 +34,17 @@ export function CameraDirector({ move, anchors, bus }: { move: CameraMove | null
     let path: (t: number) => { pos: THREE.Vector3; look: THREE.Vector3 };
 
     if (kind === "orbit") {
-      const radius = Math.max(2.2, camera.position.distanceTo(target));
-      const height = target.y + 0.9;
-      const a0 = Math.atan2(camera.position.x - target.x, camera.position.z - target.z);
+      // circle close enough to stay inside small places (a balcony, a room), easing in from wherever the camera is
+      const flat = camera.position.clone().sub(target).setY(0);
+      const r0 = flat.length(), h0 = camera.position.y;
+      const radius = THREE.MathUtils.clamp(r0, 1.5, 1.9), height = target.y + 0.75;
+      const a0 = Math.atan2(flat.x, flat.z);
       const sweep = THREE.MathUtils.degToRad(cue.degrees ?? 40);
-      path = (t) => ({
-        pos: new THREE.Vector3(target.x + Math.sin(a0 + sweep * t) * radius, height, target.z + Math.cos(a0 + sweep * t) * radius),
-        look: target,
-      });
+      path = (t) => {
+        const k = Math.min(1, t * 2.5), e = k * k * (3 - 2 * k);
+        const r = THREE.MathUtils.lerp(r0, radius, e), y = THREE.MathUtils.lerp(h0, height, e), a = a0 + sweep * t;
+        return { pos: new THREE.Vector3(target.x + Math.sin(a) * r, y, target.z + Math.cos(a) * r), look: target };
+      };
     } else {
       // a component can frame its own spots: a viewpoint anchor "<spot>.view" is where the camera ends up
       const framed = cue.to ? anchors.get(`${cue.to}.view`)?.clone() : undefined;

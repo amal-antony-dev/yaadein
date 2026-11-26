@@ -2,7 +2,14 @@
 // and sky beyond. Open at the back, so a camera can circle the table.
 // Origin: the middle of the balcony floor; the view is towards -z.
 import { useMemo } from "react";
-import { Anchor, GradientSky, StyledMaterial, rng, useSceneFog, type EnvProps } from "@yaadein/runtime";
+import { Anchor, GradientSky, KitModel, StyledMaterial, rng, useSceneFog, type EnvProps } from "@yaadein/runtime";
+
+// CC0 models from Poly Pizza (see assets.json)
+const MODELS = {
+  terracotta: new URL("./models/plant_terracotta.glb", import.meta.url).href,
+  leafy: new URL("./models/plant_leafy.glb", import.meta.url).href,
+  monstera: new URL("./models/plant_monstera.glb", import.meta.url).href,
+};
 
 type Params = { time?: "morning" | "day" | "dusk" | "night"; plants?: "jasmine" | "ferns" | "flowers" | "none" };
 
@@ -63,7 +70,7 @@ export default function Balcony({ params, seed, quality }: EnvProps<Params>) {
       </group>
 
       {/* potted plants along the railing */}
-      {plants !== "none" && [-1.3, -0.75, 0.8, 1.3].map((x) => <Plant key={x} x={x} kind={plants} />)}
+      {plants !== "none" && [-1.3, -0.75, 0.8, 1.3].map((x, i) => <Plant key={x} x={x} i={i} kind={plants} />)}
 
       <Anchor name="entry" position={[0.4, 1.6, 2.7]} />
       <Anchor name="table" position={[0, 0.72, -0.1]} />
@@ -74,14 +81,17 @@ export default function Balcony({ params, seed, quality }: EnvProps<Params>) {
   );
 }
 
-function Plant({ x, kind }: { x: number; kind: "jasmine" | "ferns" | "flowers" }) {
+function Plant({ x, i, kind }: { x: number; i: number; kind: "jasmine" | "ferns" | "flowers" }) {
   const bloom = kind === "jasmine" ? "#fffdf2" : kind === "flowers" ? "#ff7aa2" : null;
+  // flowering plants sit in terracotta pots; ferns get the leafier ones
+  const url = bloom ? [MODELS.terracotta, MODELS.leafy, MODELS.terracotta, MODELS.leafy][i]
+                    : [MODELS.monstera, MODELS.leafy, MODELS.monstera, MODELS.leafy][i];
   return (
-    <group position={[x, 0, -0.95]}>
-      <mesh position={[0, 0.15, 0]}><cylinderGeometry args={[0.14, 0.11, 0.3, 10]} /><StyledMaterial role="accent" /></mesh>
-      <mesh position={[0, 0.45, 0]}><icosahedronGeometry args={[0.26, 0]} /><StyledMaterial role="plant" /></mesh>
-      {bloom && [[0.12, 0.6, 0.08], [-0.1, 0.55, 0.12], [0.05, 0.68, -0.08], [-0.14, 0.42, -0.05], [0.16, 0.44, -0.1]].map(([a, b, c], i) => (
-        <mesh key={i} position={[a, b, c]}><sphereGeometry args={[0.035, 6, 4]} /><meshStandardMaterial color={bloom} emissive={bloom} emissiveIntensity={0.15} /></mesh>
+    <group position={[x, 0, -0.95]} rotation-y={i * 1.7}>
+      <KitModel url={url} height={i % 2 ? 0.75 : 0.62} />
+      {bloom && [[0.12, 0.5, 0.08], [-0.1, 0.46, 0.12], [0.05, 0.58, -0.08], [-0.14, 0.4, -0.05], [0.16, 0.42, -0.1],
+                 [0.0, 0.62, 0.1], [-0.06, 0.52, -0.14]].map(([a, b, c], k) => (
+        <mesh key={k} position={[a, b, c]}><sphereGeometry args={[0.03, 6, 4]} /><meshStandardMaterial color={bloom} emissive={bloom} emissiveIntensity={0.2} /></mesh>
       ))}
     </group>
   );

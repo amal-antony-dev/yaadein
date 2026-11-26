@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql:///yaadein"   # local socket, current user
     gemini_api_key: str = ""
     groq_api_key: str = ""
+    polypizza_key: str = ""                        # kit-building only (core/polypizza.py), never at gift runtime
     gemini_model: str = "gemini-3.1-flash-lite"   # interviewer (locked 2026-11-22)
     # Concept stage on Groq's free tier (2026-11-23, English only for now). Each role uses a DIFFERENT model so
     # each gets its own free limits (8K tokens/min, 200K tokens/day per model). Switch to paid models here later.
