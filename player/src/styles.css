@@ -47,3 +47,16 @@ body { -webkit-font-smoothing: antialiased; }
 
 .mute { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 5; padding: 6px 10px; border: 0;
         border-radius: 999px; background: rgba(0,0,0,.35); color: #fff; font: 600 12px system-ui, sans-serif; cursor: pointer; }
+
+/* the lock screen and the countdown */
+.gate { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px;
+        background: radial-gradient(circle at 50% 30%, #2a3557, #0d1224 70%); color: #f4efe6; font-family: Georgia, serif; }
+.gate-card { width: min(380px, 100%); display: grid; gap: 12px; text-align: center; animation: appear 700ms ease both; }
+.gate-title { margin: 0 0 8px; font-size: clamp(1.4rem, 5vw, 1.9rem); }
+.gate-question { font-size: 1.1rem; line-height: 1.4; }
+.gate-hint { margin: 0; font-size: .9rem; opacity: .7; }
+.gate input { font: 1.05rem system-ui, sans-serif; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25);
+              background: rgba(255,255,255,.08); color: inherit; text-align: center; }
+.gate button { font: 600 1rem system-ui, sans-serif; padding: 12px; border-radius: 999px; border: 0; background: #f4efe6; color: #14213d; cursor: pointer; }
+.gate button:disabled { opacity: .5; cursor: default; }
+.gate-error { margin: 0; color: #ffb4a8; font: .95rem system-ui, sans-serif; }

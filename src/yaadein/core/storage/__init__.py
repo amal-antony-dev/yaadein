@@ -4,6 +4,7 @@ Local directory for development; an object-storage implementation (R2/S3) will s
 Keys are opaque paths like "gifts/<gift_id>/photos/<upload_id>.jpg".
 """
 
+import shutil
 from pathlib import Path
 
 from yaadein.core.config import settings
@@ -25,3 +26,28 @@ def put(key: str, data: bytes) -> None:
 
 def get(key: str) -> bytes:
     return _path(key).read_bytes()
+
+
+def exists(key: str) -> bool:
+    return _path(key).is_file()
+
+
+def local_path(key: str) -> Path:
+    """The file behind a key (local storage only; object storage will serve signed URLs instead)."""
+    return _path(key)
+
+
+def put_tree(prefix: str, source: Path) -> None:
+    """Copy a whole folder under a key prefix (a gift's player build)."""
+    dest = _path(prefix)
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(source, dest)
+
+
+def delete_prefix(prefix: str) -> None:
+    p = _path(prefix)
+    if p.is_dir():
+        shutil.rmtree(p)
+    elif p.exists():
+        p.unlink()

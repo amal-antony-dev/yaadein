@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     llm_max_wait: float = 20.0                     # give up (LLMBusy) if no slot frees within this many seconds
     storage_dir: Path = ROOT / "var" / "storage"   # local dev storage
     cookie_secure: bool = False                    # True behind HTTPS
+    gift_secret: str = ""                          # signs recipients' tokens and media URLs; "" = dev key in var/
+    trust_proxy: bool = False                      # True behind our proxy: the client address is X-Forwarded-For
 
 
 @lru_cache

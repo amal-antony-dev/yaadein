@@ -101,17 +101,20 @@ their limits don't fit a product; a paid tier is required before any real user.
   photos it uses, the exact on-screen lines, whether it's the signature moment, and its **parts**, each with a
   catalogue capability and a 🟢 / 🟡 / 🔴 rating (🔴 always with an alternative that keeps the emotional core).
 
-### 3.3 Gift package (planned, M0)
+### 3.3 Gift package (built, M0)
 ```
-gift/<giftId>/
-  player/          a pinned, frozen build of the Gift Player (self-contained per gift: a later player change can't
-                   break a published gift)
+published/<code>/     (storage; the record is a row in published_gifts: code, lock, edit-key hash, reveal time)
+  player/          a frozen build of the Gift Player (self-contained per gift: a later player change can't break a
+                   published gift; source maps are not published)
   scene.json       the scene description (§4.3): kit components, composition, camera, interactions, theme;
-                   references texts and media by id; NO personal content
-  manifest.json    editables (texts with limits and sources), media slots, audio (private until unlocked)
+                   references texts and media by id. Private until unlocked too: scene titles and prop
+                   parameters can carry personal details (e.g. "Varkala", a snack's label)
+  manifest.json    editables (texts with limits and sources), media slots (private until unlocked; recipients
+                   never get the sources)
   media/           photos, audio (private until unlocked; signed URLs)
-  public.json      what the link shows before unlocking: title, preview image, lock question
-  report.json      verifier results
+  public.json      what the link shows before unlocking: title, lock question and hint, reveal time
+  preview.png      the link preview: the gift's colours and its public title only
+  report.json      verifier results (from M3)
 ```
 ```
 Editable = { id, kind: short-text | long-text | lock | datetime | photo-slot, value,
@@ -284,15 +287,21 @@ call is a harness signal.
 | Phone performance | fps and load size on a mid-range phone profile (CPU/GPU throttling, 4G) |
 | Variety | similarity with recent gifts; flagged above a threshold |
 
-### 4.5 Publisher (planned, M0)
-A deterministic job (deploy worker), run only after the sender approves:
+### 4.5 Publisher (built, M0: `deployer/publish.py`)
+A deterministic job, run only after the sender approves:
 ```
+validate the scene description and texts against the kit
+build the player once and freeze it into the gift (version = package version + content hash)
 copy the player build, scene description, manifest and media to storage (private paths)
-register the gift: link code, edit-key hash, lock settings (hashed answers), reveal time, public.json
+register the gift: link code, edit-key hash, lock settings (scrypt-hashed answers), reveal time, public.json
 generate the link preview image
-smoke-test the LIVE link: loads, unlock works, phone layout OK
-pass → gift link + private edit link · fail → retry, then roll back and alert (never a broken link)
+smoke-test the LIVE link: page loads, player code loads, content refused without unlocking, a wrong answer
+  refused, the right answer unlocks, the content matches
+pass → gift link + private edit link · fail → roll back files and record (never a broken link)
 ```
+In M0 it runs as a CLI for hand-built gifts (`python -m yaadein.deployer.publish <folder> …`). The queue job in the
+deploy worker, retries and alerts come with M3, when builds produce gifts to publish. The phone-layout check
+belongs to the verifier (§4.4).
 
 ---
 
@@ -302,11 +311,13 @@ renders 3D: it serves files and guards personal content.
 
 1. `GET /g/<code>`: a small page with `public.json` only (title, preview image, lock question). Link previews in
    chat apps read this.
-2. The lock screen appears quickly; the player and scene description (no personal content) download in the
-   background, so the reveal is instant.
-3. `POST /api/g/<code>/unlock`: the server checks the answer (normalised, alternatives allowed, **rate-limited**)
-   and the reveal time; returns a short-lived token. The unlock tap also unlocks audio playback on phones.
-4. `GET /api/g/<code>/content` with the token: the manifest and **signed media URLs** (minutes).
+2. The lock screen appears quickly (or a countdown before the reveal time); the player's code downloads with it.
+3. `POST /api/g/<code>/unlock`: the server checks the answer (normalised: case, accents, punctuation and spacing
+   forgiven for questions; passwords exact; alternatives allowed) and the reveal time; **rate-limited** (5 failures
+   per visitor and 60 per gift in 15 minutes); returns a token signed by the server, valid two hours (kept for
+   the tab, so a reload doesn't ask again). The unlock tap also unlocks audio playback on phones.
+4. `GET /api/g/<code>/content` with the token: the scene description, the texts and **signed media URLs**
+   (ten minutes).
 5. The player renders: React mounts, R3F creates the canvas, three.js draws on the device's GPU. A quality level
    is picked from the device and adjusted by an fps watchdog (≥ 30 fps on a mid-range phone). Devices without
    WebGL get a simple 2D story version.
@@ -314,14 +325,14 @@ renders 3D: it serves files and guards personal content.
 Budgets: lock screen visible < 2s on 4G; whole gift ~3–5 MB, streamed; ≥ 30 fps mid-range phone, 60 desktop.
 The sender's preview and the edit page use the same player (with the sender's token).
 
-| Endpoint (planned) | Purpose |
+| Endpoint (built, M0) | Purpose |
 |---|---|
-| `GET /g/:code` | the gift page: player + `public.json` only |
+| `GET /g/:code/` | the gift page: player + `public.json` only (link-preview tags, noindex) |
 | `POST /api/g/:code/unlock` | checks the answer, rate-limited; returns a short-lived token |
-| `GET /api/g/:code/content` | with a valid token, after the reveal time: manifest + signed media URLs |
-| `GET /edit/:code?key=…` | the sender's edit page (key checked against its hash) |
-| `PATCH /api/g/:code/editables` | validated edits (limits, safety); live immediately |
-| `DELETE /api/g/:code` | the sender deletes the gift and its media |
+| `GET /api/g/:code/content` | with a valid token, after the reveal time: scene, texts, signed media URLs |
+| `GET /edit/:code#key=…` | the sender's edit page; the key stays in the URL fragment (never sent to a server, never in logs or referrers) and goes in an `X-Edit-Key` header, checked against its hash |
+| `GET/PATCH /api/g/:code/editables` | the texts with their limits; validated edits (limits, no links, no control characters), live immediately. A content-safety check on edits is still to come |
+| `DELETE /api/g/:code` | the sender deletes the gift: files removed, the record kept as a tombstone with nothing personal (the code is never reused) |
 
 ---
 

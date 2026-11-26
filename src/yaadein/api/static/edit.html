@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Edit your gift</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 24px 16px 64px; color: #222; }
+  h1 { font: 600 1.4rem Georgia, serif; margin: 0 0 4px; }
+  .muted { color: #666; font-size: .9rem; }
+  .field { margin: 18px 0; }
+  label { display: block; font-weight: 600; font-size: .85rem; color: #555; margin-bottom: 4px; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
+  .count { font-size: .8rem; color: #777; text-align: right; }
+  .count.over { color: #b00020; }
+  button { font: inherit; padding: 8px 16px; border-radius: 999px; border: 0; background: #14213d; color: #fff; cursor: pointer; }
+  button.secondary { background: #eee; color: #222; }
+  button.danger { background: #b00020; }
+  .msg { margin: 12px 0; padding: 10px 12px; border-radius: 8px; background: #eef6ee; }
+  .msg.error { background: #fdecee; color: #8a0018; }
+  .danger-zone { margin-top: 48px; padding-top: 16px; border-top: 1px solid #eee; }
+</style>
+</head>
+<body>
+<h1 id="title">Your gift</h1>
+<p class="muted">Changes are live as soon as you save. Keep this page's link private: anyone with it can edit the gift.</p>
+<p><a id="link" href="#" target="_blank" rel="noreferrer">Open the gift</a> <span class="muted" id="lock"></span></p>
+<div id="msg" hidden></div>
+<form id="form"></form>
+<p><button id="save" form="form" type="submit" hidden>Save changes</button></p>
+<div class="danger-zone" id="danger" hidden>
+  <p class="muted">Deleting removes the gift and all its texts for good. The link will stop working.</p>
+  <button class="secondary" id="del1" type="button">Delete this gift…</button>
+  <span id="confirm" hidden>Are you sure? <button class="danger" id="del2" type="button">Yes, delete it</button>
+    <button class="secondary" id="cancel" type="button">Keep it</button></span>
+</div>
+<script>
+const code = location.pathname.split("/").filter(Boolean).pop();
+const key = new URLSearchParams(location.hash.slice(1)).get("key") || "";
+const api = `/api/g/${code}`;
+const $ = (id) => document.getElementById(id);
+let current = {};
+
+function show(text, error) { const m = $("msg"); m.hidden = false; m.className = "msg" + (error ? " error" : ""); m.textContent = text; }
+
+async function call(method, path, body) {
+  const r = await fetch(api + path, { method, headers: { "X-Edit-Key": key, "Content-Type": "application/json" },
+                                      body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+  return data;
+}
+
+function render(data) {
+  $("title").textContent = data.title || "Your gift";
+  $("link").href = data.link;
+  $("lock").textContent = data.lock.kind === "question" ? `· opens with the question “${data.lock.question}”` : "· opens with a password";
+  const form = $("form"); form.innerHTML = "";
+  current = {};
+  for (const [id, e] of Object.entries(data.editables)) {
+    current[id] = e.value;
+    const f = document.createElement("div"); f.className = "field";
+    const l = document.createElement("label"); l.textContent = id; l.htmlFor = id;
+    const t = document.createElement("textarea"); t.id = id; t.name = id; t.value = e.value;
+    t.rows = e.kind === "long-text" ? 8 : 2;
+    const c = document.createElement("div"); c.className = "count";
+    const update = () => { c.textContent = `${t.value.length} / ${e.max_chars}${e.max_lines ? ` · up to ${e.max_lines} lines` : ""}`;
+                           c.classList.toggle("over", t.value.length > e.max_chars); };
+    t.addEventListener("input", update); update();
+    f.append(l, t, c); form.append(f);
+  }
+  $("save").hidden = false; $("danger").hidden = false;
+}
+
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const edits = {};
+  for (const t of $("form").querySelectorAll("textarea")) if (t.value !== current[t.name]) edits[t.name] = t.value;
+  if (!Object.keys(edits).length) return show("Nothing has changed.");
+  try { render(await call("PATCH", "/editables", { edits })); show("Saved. The gift shows your new words now."); }
+  catch (e) { show(e.message, true); }
+});
+$("del1").onclick = () => { $("confirm").hidden = false; };
+$("cancel").onclick = () => { $("confirm").hidden = true; };
+$("del2").onclick = async () => {
+  try { await call("DELETE", ""); $("form").innerHTML = ""; $("save").hidden = $("danger").hidden = true; show("The gift has been deleted."); }
+  catch (e) { show(e.message, true); }
+};
+
+call("GET", "/editables").then(render).catch(() => show("This edit link doesn't work. Check that you copied all of it.", true));
+</script>
+</body>
+</html>

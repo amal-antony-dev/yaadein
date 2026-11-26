@@ -270,6 +270,30 @@ CREATE SEQUENCE public.jobs_id_seq
 ALTER SEQUENCE public.jobs_id_seq OWNED BY public.jobs.id;
 
 --
+-- Name: published_gifts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.published_gifts (
+    code text NOT NULL,
+    gift_id uuid,
+    status text DEFAULT 'publishing'::text NOT NULL,
+    title text NOT NULL,
+    player_version text NOT NULL,
+    edit_key_hash text NOT NULL,
+    lock_kind text NOT NULL,
+    lock_question text,
+    lock_hint text,
+    lock_answers jsonb NOT NULL,
+    reveal_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    published_at timestamp with time zone,
+    CONSTRAINT published_gifts_check CHECK (((status = 'deleted'::text) OR (lock_kind <> 'question'::text) OR (lock_question IS NOT NULL))),
+    CONSTRAINT published_gifts_lock_kind_check CHECK ((lock_kind = ANY (ARRAY['question'::text, 'password'::text]))),
+    CONSTRAINT published_gifts_status_check CHECK ((status = ANY (ARRAY['publishing'::text, 'live'::text, 'failed'::text, 'deleted'::text])))
+);
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -278,6 +302,35 @@ CREATE TABLE public.schema_migrations (
     checksum text NOT NULL,
     applied_at timestamp with time zone DEFAULT now() NOT NULL
 );
+
+--
+-- Name: unlock_attempts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.unlock_attempts (
+    id bigint NOT NULL,
+    code text NOT NULL,
+    client text NOT NULL,
+    ok boolean NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: unlock_attempts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.unlock_attempts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: unlock_attempts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.unlock_attempts_id_seq OWNED BY public.unlock_attempts.id;
 
 --
 -- Name: uploads; Type: TABLE; Schema: public; Owner: -
@@ -335,6 +388,12 @@ ALTER TABLE ONLY public.harness_events ALTER COLUMN id SET DEFAULT nextval('publ
 --
 
 ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id_seq'::regclass);
+
+--
+-- Name: unlock_attempts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unlock_attempts ALTER COLUMN id SET DEFAULT nextval('public.unlock_attempts_id_seq'::regclass);
 
 --
 -- Name: answers answers_gift_id_seq_key; Type: CONSTRAINT; Schema: public; Owner: -
@@ -400,11 +459,25 @@ ALTER TABLE ONLY public.jobs
     ADD CONSTRAINT jobs_pkey PRIMARY KEY (id);
 
 --
+-- Name: published_gifts published_gifts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.published_gifts
+    ADD CONSTRAINT published_gifts_pkey PRIMARY KEY (code);
+
+--
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.schema_migrations
     ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (name);
+
+--
+-- Name: unlock_attempts unlock_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unlock_attempts
+    ADD CONSTRAINT unlock_attempts_pkey PRIMARY KEY (id);
 
 --
 -- Name: uploads uploads_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -442,6 +515,18 @@ CREATE INDEX harness_events_stage_kind_at ON public.harness_events USING btree (
 --
 
 CREATE INDEX jobs_claimable ON public.jobs USING btree (kind, run_after) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]));
+
+--
+-- Name: published_gifts_gift; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX published_gifts_gift ON public.published_gifts USING btree (gift_id);
+
+--
+-- Name: unlock_attempts_recent; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX unlock_attempts_recent ON public.unlock_attempts USING btree (code, at);
 
 --
 -- Name: uploads_gift; Type: INDEX; Schema: public; Owner: -
@@ -530,6 +615,20 @@ ALTER TABLE ONLY public.idempotency_keys
 
 ALTER TABLE ONLY public.jobs
     ADD CONSTRAINT jobs_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE CASCADE;
+
+--
+-- Name: published_gifts published_gifts_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.published_gifts
+    ADD CONSTRAINT published_gifts_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE SET NULL;
+
+--
+-- Name: unlock_attempts unlock_attempts_code_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unlock_attempts
+    ADD CONSTRAINT unlock_attempts_code_fkey FOREIGN KEY (code) REFERENCES public.published_gifts(code) ON DELETE CASCADE;
 
 --
 -- Name: uploads uploads_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

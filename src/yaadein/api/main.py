@@ -1,4 +1,4 @@
-"""FastAPI app: sender API + the static sender pages.
+"""FastAPI app: sender API, the static sender pages, and published gifts (recipient API + edit links).
 
     uv run uvicorn yaadein.api.main:app --reload
 """
@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from yaadein.api.routes import gifts
+from yaadein.api.routes import gifts, recipient
 from yaadein.core.db.pool import DBBusy, close_pool, open_pool
 from yaadein.core.events import hub
 
@@ -30,6 +30,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Yaadein", lifespan=lifespan)
 app.include_router(gifts.router)
+app.include_router(recipient.router)
 @app.exception_handler(DBBusy)
 async def db_busy(_request: Request, _exc: DBBusy):
     return JSONResponse({"detail": "We're very busy right now. Please try again in a moment."},
