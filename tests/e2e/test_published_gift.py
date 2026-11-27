@@ -60,6 +60,10 @@ def test_a_recipient_opens_the_published_gift_and_the_sender_edits_it(api):
 
     p = _publish(api)
     assert p.link == f"{BASE}/g/{p.code}/"
+    import urllib.error
+    import urllib.request
+    with pytest.raises(urllib.error.HTTPError, match="404"):   # the capability probe isn't part of a gift
+        urllib.request.urlopen(f"{p.link}probe.html")
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])

@@ -60,3 +60,12 @@ body { -webkit-font-smoothing: antialiased; }
 .gate button { font: 600 1rem system-ui, sans-serif; padding: 12px; border-radius: 999px; border: 0; background: #f4efe6; color: #14213d; cursor: pointer; }
 .gate button:disabled { opacity: .5; cursor: default; }
 .gate-error { margin: 0; color: #ffb4a8; font: .95rem system-ui, sans-serif; }
+
+/* the capability probe (probe.html) */
+.probe-stage { position: fixed; inset: 0; }
+.probe-panel { position: fixed; left: 8px; top: 8px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto;
+               padding: 8px 10px; background: rgba(0,0,0,.72); color: #fff; font: 12px/1.4 ui-monospace, monospace; border-radius: 8px; }
+.probe-panel table { border-collapse: collapse; margin-top: 6px; }
+.probe-panel td, .probe-panel th { padding: 1px 6px; text-align: right; }
+.probe-panel tr.bad td { color: #ff9b8a; }
+.probe-panel pre { white-space: pre-wrap; font-size: 10px; max-height: 40vh; overflow: auto; }

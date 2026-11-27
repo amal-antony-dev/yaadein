@@ -396,7 +396,7 @@ golden gifts.
 | **Intake** | state machine, topic sets, photos + captions, concurrency safety, tests | **built** (voice, photo vision, HEIC planned) |
 | **Concepts** | target, vibe, plan strategy, feasibility checks, judge, refinement, accept → build job | **built** (own-idea input, cross-gift variety planned) |
 | **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | next |
-| **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | next |
+| **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | **built**, except the phone probe run (laptop: 57–60 fps everywhere; `docs/research/probes.md`) |
 | **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | after M0 |
 | **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | after M3 |
 | **M5** | Variety measures, styles, polish; photos in gifts; languages (when models allow) | later |

@@ -145,8 +145,9 @@ def _wrap(d: ImageDraw.ImageDraw, text: str, font, width: int) -> list[str]:
 def store_files(code: str, source: Path, dist: Path, script: Script, manifest: Manifest, public: dict) -> None:
     pre = P.prefix(code)
     storage.put_tree(f"{pre}/player", dist)
-    for p in storage.local_path(f"{pre}/player").rglob("*.map"):   # source maps stay with us
-        p.unlink()
+    player = storage.local_path(f"{pre}/player")
+    for p in {*player.rglob("*.map"), *player.glob("probe.html"), *player.glob("assets/probe-*")}:
+        p.unlink(missing_ok=True)   # source maps and the capability probe stay with us
     storage.put(f"{pre}/scene.json", P.dumps(script.model_dump(mode="json", exclude_none=True)).encode())
     storage.put(f"{pre}/manifest.json", P.dumps(manifest.model_dump(mode="json")).encode())
     storage.put(f"{pre}/public.json", P.dumps(public).encode())
