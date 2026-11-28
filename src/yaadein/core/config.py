@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     concept_model: str = "openai/gpt-oss-120b"     # generates and refines concepts
     judge_model: str = "openai/gpt-oss-20b"        # faithfulness judge; "" = same as concept_model
     planner_model: str = "qwen/qwen3.8-27b"        # plans the round's 3 concepts; "" = same as concept_model
+    # The builder's Director (M3a): one design call is ~10K tokens, more than Groq's free 8K tokens/minute, so it
+    # runs on Gemini; the fallback is tried when the first can't produce a valid design within its repairs.
+    director_model: str = "gemini-3.6-flash"
+    director_fallback_model: str = "gemini-3.1-flash-lite"
     concept_strategy: str = "plan"                 # plan (locked 2026-11-23) | parallel | sequential; see concepts/generator.py
     llm_rpm: int = 15                              # requests/minute for models not listed below
     llm_rpm_by_model: dict[str, int] = {           # free-tier limits we know or have observed

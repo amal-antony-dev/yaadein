@@ -1,0 +1,616 @@
+{
+ "note": "FICTIONAL concepts generated for the fictional rohan-kavu brief (evals/briefs) by the concept stage on 2026-11-23 (plan strategy). Fixed inputs for builder tests and evals.",
+ "brief": "rohan-kavu",
+ "target": "both",
+ "vibe": "warm",
+ "concepts": [
+  {
+   "title": "The Chennai Mail Promise",
+   "structure": "journey",
+   "emotional_core": "A warm feeling that love is a gentle journey, always moving forward together.",
+   "logline": "Rohan rides the Chennai Mail through memories of their first laugh, a balcony promise, and a sunset cliff, ending with the quiet hum of their shared future.",
+   "art_style": "low_poly with dreamy_pastel tones",
+   "palette": [
+    "soft amber",
+    "muted teal",
+    "warm mahogany",
+    "gentle jasmine"
+   ],
+   "music_mood": "slow acoustic guitar with subtle Indian flute, royalty‑free",
+   "scenes": [
+    {
+     "title": "Boarding the Chennai Mail",
+     "what_happens": "The camera follows Rohan as he steps onto the Chennai Mail, the train humming to life. He finds a seat already taken by Kavu, who smiles and offers him murukku.",
+     "interaction": "Tap the murukku packet to hear Rohan’s recorded voice recalling the moment.",
+     "uses_answers": [
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "“Is this your seat? Sorry.”",
+      "She laughed, offering murukku."
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "vehicles",
+       "capability": "vehicles",
+       "status": "green",
+       "note": "Simple low‑poly train exterior and platform.",
+       "alternative": "Use a stylised train silhouette with motion blur."
+      },
+      {
+       "element": "guided_camera",
+       "capability": "guided_camera",
+       "status": "green",
+       "note": "Camera moves from platform to interior seat.",
+       "alternative": "Scroll_story to swipe forward."
+      },
+      {
+       "element": "handwritten_reveal",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "Murukku packet writes the line “Thank you for sharing” as it’s tapped.",
+       "alternative": "latin_text_3d with a soft fade."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Acoustic guitar starts, hint of flute.",
+       "alternative": "None needed."
+      },
+      {
+       "element": "voice_note",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Rohan’s voice reads his memory of the laugh.",
+       "alternative": "Typed text reveal."
+      }
+     ]
+    },
+    {
+     "title": "Balcony Whisper",
+     "what_happens": "The scene shifts to a night‑time balcony, jasmine scent visualised by floating particles. Kavu and Rohan sit, hands intertwined, talking about Sunday coffee and cooking together.",
+     "interaction": "Swipe to hear the soft city hum and the scent of jasmine appear as particles.",
+     "uses_answers": [
+      6,
+      7
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "“The quiet hum of the city, the scent of jasmine…",
+      "…and the way she held my hand as if it was the only thing that mattered.”"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "garden_park",
+       "capability": "garden_park",
+       "status": "green",
+       "note": "Balcony with potted jasmine, low‑poly railing.",
+       "alternative": "abstract_space with jasmine particles."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Floating jasmine petals drift when the user taps.",
+       "alternative": "handwritten_reveal of the scent description."
+      },
+      {
+       "element": "latin_text_3d",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "Quote from answer 7 appears in 3D floating text.",
+       "alternative": "handwritten_reveal."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Adds a gentle night ambience with distant city sounds.",
+       "alternative": "None."
+      }
+     ]
+    },
+    {
+     "title": "Varkala Sunset Promise",
+     "what_happens": "Rohan and Kavu stand on the edge of Varkala cliff. The sun sets over the sea, their silhouettes holding hands, symbolising the promise of many sunsets together.",
+     "interaction": "Tap the horizon to trigger a soft glow and a short handwritten note: “Every sunset with you feels like a new beginning.”",
+     "uses_answers": [
+      10
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "“We pause where the sea meets the sky…",
+      "…hands intertwined, soaking in the sunset.”"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "cliff_viewpoint",
+       "capability": "cliff_viewpoint",
+       "status": "green",
+       "note": "Low‑poly cliff and sea, sunset sky.",
+       "alternative": "abstract_space with gradient sunset."
+      },
+      {
+       "element": "handwritten_reveal",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "Appears when user taps the sun.",
+       "alternative": "latin_text_3d."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Soft glowing particles mimic fireflies around the couple.",
+       "alternative": "none."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Swells gently as the sun lowers.",
+       "alternative": "None."
+      }
+     ]
+    },
+    {
+     "title": "Future’s Quiet Hum",
+     "what_happens": "The journey ends back on the train, now empty, moving forward. A faint city hum and a subtle glow outline a road ahead, representing their shared future.",
+     "interaction": "Swipe forward to reveal a floating lantern that rises, symbolising wishes for many more journeys.",
+     "uses_answers": [
+      4,
+      9
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "“Your strength steadied my world when everything shook.”",
+      "“Our walks, our coffee, our songs… all threads of a story still being written.”"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "train_interior",
+       "capability": "train_interior",
+       "status": "yellow",
+       "note": "Simple low‑poly carriage with empty seats.",
+       "alternative": "vehicles + abstract_space to suggest interior."
+      },
+      {
+       "element": "lantern_release",
+       "capability": "lantern_release",
+       "status": "green",
+       "note": "One lantern rises when the user swipes.",
+       "alternative": "particles rising upward."
+      },
+      {
+       "element": "latin_text_3d",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "Final message floats above the train.",
+       "alternative": "handwritten_reveal."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Music gently fades out, leaving a soft echo.",
+       "alternative": "None."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Balcony of Promise",
+   "structure": "explore",
+   "emotional_core": "The quiet promise felt in a jasmine‑scented balcony, hand in hand, with the city’s soft hum around them.",
+   "logline": "On a balcony scented with jasmine, each tap reveals a memory of Kavu and Rohan’s shared promises and quiet strength.",
+   "art_style": "dreamy_pastel",
+   "palette": [
+    "soft lavender",
+    "warm amber",
+    "deep night‑blue",
+    "jade green",
+    "ivory"
+   ],
+   "music_mood": "gentle acoustic guitar with subtle sitar, hopeful and calm",
+   "scenes": [
+    {
+     "title": "Balcony Arrival",
+     "what_happens": "Kavu stands on a balcony where the scent of jasmine fills the air and the quiet hum of the city can be heard. The scene feels like a promise waiting to be opened.",
+     "interaction": "Tap anywhere on the balcony to explore a memory.",
+     "uses_answers": [
+      6
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "The quiet hum of the city, the scent of jasmine from her balcony, and the way she held my hand as if it was the only thing that mattered."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "room_interior",
+       "capability": "room_interior",
+       "status": "green",
+       "note": "Model the balcony as a simple interior space with a rail.",
+       "alternative": "Use a low‑poly balcony model."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Soft floating particles suggest jasmine scent.",
+       "alternative": "Sprite‑based particles."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "First tap activates the next memory object.",
+       "alternative": "None needed."
+      }
+     ]
+    },
+    {
+     "title": "Sunday Filter Coffee",
+     "what_happens": "Two simple filter‑coffee cups appear on a small table. Tapping a cup plays Rohan’s voice recalling their Sunday coffee talks.",
+     "interaction": "Tap a cup to hear the memory.",
+     "uses_answers": [
+      7
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"We’d share a cup of filter coffee every Sunday, how we’d learn to cook together, and how the city’s hum would always be a backdrop to our stories.\""
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "everyday_props",
+       "capability": "everyday_props",
+       "status": "green",
+       "note": "Low‑poly coffee cups and saucers.",
+       "alternative": "Generic cup models."
+      },
+      {
+       "element": "voice_note",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Rohan records the quoted line.",
+       "alternative": "Show the quote as on‑screen text if audio unavailable."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Adds a warm glow to the tapped cup.",
+       "alternative": "None."
+      }
+     ]
+    },
+    {
+     "title": "Hand‑Hold Promise",
+     "what_happens": "A pair of stylised hands appear intertwined on the balcony rail. Tapping them triggers Rohan’s voice describing the feeling of that hand‑hold.",
+     "interaction": "Tap the hands to hear the memory.",
+     "uses_answers": [
+      6
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"She held my hand as if it was the only thing that mattered.\""
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "stylised_people",
+       "capability": "stylised_people",
+       "status": "yellow",
+       "note": "Simple silhouette hands, no facial detail.",
+       "alternative": "Use two low‑poly hand models."
+      },
+      {
+       "element": "voice_note",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Rohan’s voice reading the quote.",
+       "alternative": "Display the quote as text."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "A soft pulse radiates from the hands when tapped.",
+       "alternative": "None."
+      }
+     ]
+    },
+    {
+     "title": "Strength in Calm",
+     "what_happens": "A gentle light glows on the balcony wall. Tapping the light reveals Rohan’s recollection of Kavu’s calm strength during his mother’s hospital stay.",
+     "interaction": "Tap the light to hear the memory.",
+     "uses_answers": [
+      4
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"When my mom was in the hospital, Kavu stayed calm, organized the visits, and kept my family together with her steady laugh.\""
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "night_sky",
+       "capability": "night_sky",
+       "status": "green",
+       "note": "Starry backdrop to suggest night without adding city lights.",
+       "alternative": "Simple dark background."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Small sparkling particles around the light to draw attention.",
+       "alternative": "Sprite sheet particles."
+      },
+      {
+       "element": "voice_note",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Rohan’s voice recounting the hospital memory.",
+       "alternative": "Show the quote as text."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Highlights the light on tap.",
+       "alternative": "None."
+      }
+     ]
+    },
+    {
+     "title": "Signature Moment – Glowing Promise",
+     "what_happens": "When the last memory is tapped, a soft glowing heart rises from the balcony floor, pulsing gently. The heart expands to form the word “Promise” in floating light letters.",
+     "interaction": "Tap the glowing heart to watch it expand and reveal the word.",
+     "uses_answers": [
+      6
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"Our quiet balcony felt like a promise in itself.\""
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Heart made of gentle light particles.",
+       "alternative": "Use a simple glowing sphere."
+      },
+      {
+       "element": "latin_text_3d",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "The word “Promise” appears in soft 3‑D text.",
+       "alternative": "Show the word as 2‑D overlay."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Music swells slightly for the peak.",
+       "alternative": "Loop the same acoustic track."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tapping the heart triggers the expansion animation.",
+       "alternative": "None."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Starlit Threads of Us",
+   "structure": "grows",
+   "emotional_core": "Kavya feels the quiet, steady strength of your love shining brighter with every shared moment.",
+   "logline": "A constellation forms across the night sky, each star a memory of your strength, walks, and sunsets, culminating in a luminous promise at the Varkala cliff.",
+   "art_style": "dreamy_pastel with low_poly silhouettes",
+   "palette": [
+    "midnight blue",
+    "soft lavender",
+    "warm amber",
+    "gentle teal"
+   ],
+   "music_mood": "soft Indian instrumental with gentle tabla and sitar, calm and uplifting",
+   "scenes": [
+    {
+     "title": "First Seat on the Chennai Mail",
+     "what_happens": "The night sky appears, then a faint star glows as a train silhouette rolls across the horizon. The star lands on the seat where Kavu offered murukku, marking the first point of the constellation.",
+     "interaction": "tap_to_reveal – each tap lights the next star and advances the story",
+     "uses_answers": [
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"On the Chennai Mail, your laugh and the sweet murukku lit the first star of our sky.\""
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "night_sky",
+       "capability": "night_sky",
+       "status": "green",
+       "note": "Background for the whole experience.",
+       "alternative": "Use a dark gradient with particle stars."
+      },
+      {
+       "element": "train_silhouette",
+       "capability": "vehicles",
+       "status": "green",
+       "note": "Low‑poly train moving left‑to‑right.",
+       "alternative": "Simple rectangle moving across the screen."
+      },
+      {
+       "element": "star_particle",
+       "capability": "particles",
+       "status": "green",
+       "note": "First star appears on the seat position.",
+       "alternative": "Sprite fade‑in."
+      },
+      {
+       "element": "tap_prompt",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Guides user to tap.",
+       "alternative": "Pulsing dot."
+      },
+      {
+       "element": "voice_narration",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Rohan’s voice reads the line_on_screen.",
+       "alternative": "Display text only."
+      }
+     ]
+    },
+    {
+     "title": "Calm in the Hospital",
+     "what_happens": "A second star glows, the line extends, and the view shifts to a quiet hospital room where Kavu’s steady laugh and calm organization keep the family together.",
+     "interaction": "tap_to_reveal each new star",
+     "uses_answers": [
+      4
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"When Mom was in the hospital, Kavu’s quiet strength held us together.\""
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "room_interior",
+       "capability": "room_interior",
+       "status": "green",
+       "note": "Simplified hospital room with a bedside and window showing night.",
+       "alternative": "Generic cozy interior."
+      },
+      {
+       "element": "star_particle",
+       "capability": "particles",
+       "status": "green",
+       "note": "Second star appears.",
+       "alternative": "Sprite fade‑in."
+      },
+      {
+       "element": "line_connection",
+       "capability": "growth_reveal",
+       "status": "green",
+       "note": "Thin line draws from first to second star.",
+       "alternative": "Animated dotted line."
+      }
+     ]
+    },
+    {
+     "title": "Evening Walk on the Marina",
+     "what_happens": "A third star lights up, the line stretches, and the scene becomes the Marina promenade at dusk. Silhouettes of Rohan and Kavu walk hand‑in‑hand, the sea reflecting the growing constellation.",
+     "interaction": "swipe to add the next star",
+     "uses_answers": [
+      9
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"Our walks along the Marina, talking about everything and nothing, keep our sky alive.\""
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "garden_park",
+       "capability": "garden_park",
+       "status": "green",
+       "note": "Stylised promenade with railings and gentle water reflections.",
+       "alternative": "Abstract space with a water plane."
+      },
+      {
+       "element": "silhouette_couple",
+       "capability": "stylised_people",
+       "status": "yellow",
+       "note": "Faceless silhouettes walking together.",
+       "alternative": "Two glowing orbs linked by a thin line."
+      },
+      {
+       "element": "star_particle",
+       "capability": "particles",
+       "status": "green",
+       "note": "Third star appears above the water.",
+       "alternative": "Sprite scaling up."
+      },
+      {
+       "element": "line_connection",
+       "capability": "growth_reveal",
+       "status": "green",
+       "note": "Line connects second to third star.",
+       "alternative": "Animated dotted line."
+      }
+     ]
+    },
+    {
+     "title": "Sunset at Varkala Cliff – Signature Moment",
+     "what_happens": "The final, brightest star ignites at the cliff’s edge, completing the constellation that now mirrors the three treasured memories. The camera pulls back to reveal a heart‑shaped pattern formed by the three points as the sun sets, bathing the scene in warm amber.",
+     "interaction": "tap to watch the full constellation draw, then fade into a lasting handwritten promise",
+     "uses_answers": [
+      10
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\"Every sunset at Varkala, hand in hand, seals our promise in the stars.\"",
+      "— Rohan"
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "cliff_viewpoint",
+       "capability": "cliff_viewpoint",
+       "status": "green",
+       "note": "Edge of Varkala cliff with sea and horizon.",
+       "alternative": "Stylised hill silhouette."
+      },
+      {
+       "element": "star_particle",
+       "capability": "particles",
+       "status": "green",
+       "note": "Final star bursts brighter than the others.",
+       "alternative": "Sprite with scaling animation."
+      },
+      {
+       "element": "line_connection",
+       "capability": "growth_reveal",
+       "status": "green",
+       "note": "Last segment completes the constellation.",
+       "alternative": "Animated line draw."
+      },
+      {
+       "element": "sunset_transition",
+       "capability": "day_night_cycle",
+       "status": "green",
+       "note": "Sun slowly sets, casting warm amber light.",
+       "alternative": "Static orange gradient background."
+      },
+      {
+       "element": "handwritten_message",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "Promise text writes itself across the sky.",
+       "alternative": "Fade‑in static text."
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

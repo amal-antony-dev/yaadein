@@ -12,3 +12,11 @@ def _not_built(step: str) -> StepHandler:
 
 
 STEP_HANDLERS: dict[str, StepHandler] = {step: _not_built(step) for step in STEPS}
+
+
+def _register() -> None:
+    from yaadein.builder import design
+    STEP_HANDLERS["design"] = design.step
+
+
+_register()
