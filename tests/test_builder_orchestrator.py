@@ -150,12 +150,108 @@ async def test_parallel_pieces_are_capped_and_independent(database, accepted):
     assert sorted(saved.components) == ["a", "b", "d", "e"]
 
 
+async def _claim_as(database, build_id, owner, seconds):
+    await database.execute("UPDATE builds SET locked_by = $2, locked_until = now() + make_interval(secs => $3) "
+                           "WHERE id = $1", build_id, owner, float(seconds))
+
+
 async def test_only_one_runner_per_build(database, accepted):
     build_id = await _new_build(database, accepted)
-    async with database.acquire() as other:
-        await other.fetchval("SELECT pg_advisory_lock($1)", build_id)
-        assert await O.run(build_id, _fake_steps([])) is None
-        await other.fetchval("SELECT pg_advisory_unlock($1)", build_id)
+    await _claim_as(database, build_id, "other-worker", 120)      # a live claim: hands off
+    assert await O.run(build_id, _fake_steps([])) is None
+    assert (await database.fetchrow(Q.get_build, build_id))["locked_by"] == "other-worker"
+
+
+async def test_a_dead_workers_build_is_taken_over_after_its_claim_expires(database, accepted):
+    build_id = await _new_build(database, accepted)
+    await _claim_as(database, build_id, "dead-worker", -1)        # it stopped renewing a while ago
+    calls = []
+    assert await O.run(build_id, _fake_steps(calls)) == "ready"
+    row = await database.fetchrow(Q.get_build, build_id)
+    assert calls == list(STEPS) and row["locked_by"] is None       # released when done
+
+
+async def test_a_worker_that_lost_its_claim_cannot_save(database, accepted):
+    """A frozen worker's claim expired and another worker took over: its next save is refused and it stops."""
+    build_id = await _new_build(database, accepted)
+    calls = []
+
+    async def taken_over(ctx):
+        await _claim_as(database, build_id, "new-owner", 120)
+        ctx.state.design = {"from": "the old worker"}
+    assert await O.run(build_id, _fake_steps(calls, design=taken_over)) is None
+    row = await database.fetchrow(Q.get_build, build_id)
+    assert row["step"] == "design" and row["state"]["design"] is None      # nothing of the old worker's was written
+    assert row["locked_by"] == "new-owner"                                  # and it didn't release someone else's claim
+    assert calls == []
+
+
+async def test_the_heartbeat_keeps_claim_and_job_alive_and_stops_a_build_that_lost_its_claim(database, accepted,
+                                                                                            monkeypatch):
+    monkeypatch.setattr(O, "HEARTBEAT_SECONDS", 0.05)
+    monkeypatch.setattr(O, "CLAIM_SECONDS", 2.0)
+    build_id = await _new_build(database, accepted)
+    async with database.acquire() as conn:
+        await bus.enqueue(conn, O.BUILD, accepted[0], {"concept_id": accepted[1]})
+    job = await database.fetchrow(Q.claim_job, [O.BUILD], "w1", 1.0)
+    seen = {}
+
+    async def slow(ctx):
+        before = await database.fetchrow("SELECT locked_until FROM jobs WHERE id = $1", job["id"])
+        await asyncio.sleep(0.3)
+        seen["job_lease_renewed"] = (await database.fetchrow("SELECT locked_until FROM jobs WHERE id = $1",
+                                                              job["id"]))["locked_until"] > before["locked_until"]
+    assert await O.run(build_id, _fake_steps([], design=slow), job=(job["id"], "w1")) == "ready"
+    assert seen == {"job_lease_renewed": True}
+
+    # another worker takes the build over mid-step: the heartbeat notices and stops this run before it finishes
+    build2 = (await database.fetchrow("INSERT INTO builds (gift_id, concept_id, step, state) "
+                                       "SELECT gift_id, concept_id, 'design', state - 'design' FROM builds "
+                                       "WHERE id = $1 RETURNING id", build_id))["id"]
+    await database.execute("UPDATE builds SET status = 'running', state = jsonb_set(state, '{step}', '\"design\"') "
+                           "WHERE id = $1", build2)
+    finished = []
+
+    async def stolen(ctx):
+        await database.execute("UPDATE builds SET locked_by = 'thief' WHERE id = $1", build2)
+        await asyncio.sleep(1)
+        finished.append(True)
+    assert await O.run(build2, _fake_steps([], design=stolen)) is None
+    assert finished == []                                          # cancelled mid-step: no more spending
+
+
+async def test_apply_is_all_or_nothing(database, accepted):
+    build_id = await _new_build(database, accepted)
+    await database.execute("UPDATE builds SET locked_by = 'me' WHERE id = $1", build_id)
+    ctx = O.StepContext(build_id, BuildState(gift_id=accepted[0], concept_id=accepted[1]), owner="me")
+    brief = ComponentBrief(id="a", kind="prop", what="a")
+
+    def half_then_crash(s):
+        s.components["a"] = ComponentState(brief=brief)
+        raise KeyError("expected a different structure")
+    with pytest.raises(KeyError):
+        await ctx.apply(half_then_crash)
+    assert ctx.state.components == {}                              # no half-applied change left behind
+
+    def wrong_type(s):
+        s.components["a"] = ComponentState(brief=brief)
+        s.components["a"].status = "finished"                      # not an allowed status
+    with pytest.raises(Exception):
+        await ctx.apply(wrong_type)
+    assert ctx.state.components == {}
+    saved = await database.fetchrow(Q.get_build, build_id)
+    BuildState.model_validate(saved["state"])                      # the database only ever holds a valid state
+
+
+async def test_a_step_that_corrupts_the_state_fails_the_build_without_saving_it(database, accepted):
+    build_id = await _new_build(database, accepted)
+
+    async def corrupt(ctx):
+        ctx.state.budget.calls = "lots"                            # not a number
+    assert await O.run(build_id, _fake_steps([], design=corrupt)) == "failed"
+    row = await database.fetchrow(Q.get_build, build_id)
+    assert row["reason"].startswith("invalid build state at budget.calls")
+    assert BuildState.model_validate(row["state"]).step == "design"   # the last good state, still resumable
 
 
 async def test_one_build_per_accepted_concept(database, accepted):

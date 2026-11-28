@@ -34,3 +34,9 @@ UPDATE jobs SET status = 'failed', last_error = coalesce(last_error, 'worker sto
 WHERE id IN (SELECT id FROM jobs WHERE kind = ANY($1) AND status = 'running' AND locked_until < now()
              AND attempts >= max_attempts FOR UPDATE SKIP LOCKED)
 RETURNING *;
+
+-- name: renew_job_lease
+-- a long job (a build) keeps its lease alive while it works; a dead worker's lease runs out and the job is retried
+UPDATE jobs SET locked_until = now() + make_interval(secs => $3), updated_at = now()
+WHERE id = $1 AND locked_by = $2 AND status = 'running'
+RETURNING id;

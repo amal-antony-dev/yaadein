@@ -116,6 +116,8 @@ CREATE TABLE public.builds (
     reason text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    locked_by text,
+    locked_until timestamp with time zone,
     CONSTRAINT builds_status_check CHECK ((status = ANY (ARRAY['running'::text, 'needs_component'::text, 'ready'::text, 'failed'::text, 'cancelled'::text])))
 );
 

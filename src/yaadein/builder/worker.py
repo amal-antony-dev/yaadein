@@ -2,8 +2,9 @@
 
     uv run python -m yaadein.builder.worker
 
-Scale it by running more of these. A build holds an advisory lock while it runs, so two workers never run the same
-build; a crashed worker's job is claimed again after its lease and the build resumes at its first unfinished step.
+Scale it by running more of these. Two workers never run the same build at once (each build has a claim, renewed
+by a heartbeat together with the job's lease); a crashed worker stops renewing,
+so within minutes its job is claimed again and the build resumes at its first unfinished step.
 """
 
 import asyncio
@@ -19,7 +20,7 @@ from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 
 log = logging.getLogger(__name__)
-LEASE_SECONDS = 45 * 60   # longer than a build's working-time budget, so a live build is never taken as dead
+LEASE_SECONDS = orchestrator.CLAIM_SECONDS   # short: a running build's heartbeat keeps renewing it
 
 
 async def handle_build(job: asyncpg.Record) -> None:
@@ -31,7 +32,7 @@ async def handle_build(job: asyncpg.Record) -> None:
             else:
                 row = await orchestrator.start(conn, job["gift_id"], payload["concept_id"])
         if row is not None:
-            await orchestrator.run(row["id"])
+            await orchestrator.run(row["id"], job=(job["id"], job["locked_by"]))
         harness.confirm()
 
 

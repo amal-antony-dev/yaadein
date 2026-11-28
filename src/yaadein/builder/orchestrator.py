@@ -4,7 +4,11 @@
 
 - The state is saved after every step (and after every parallel piece), so a crashed worker's build is picked up
   by another worker and resumes at the first unfinished step. Steps must be safe to run again.
-- One runner per build: a Postgres advisory lock is held for the whole run.
+- One runner per build: the worker claims the build (a conditional UPDATE, no connection held) and a heartbeat
+  renews the claim, and the job's lease, every minute. A dead worker stops renewing, so its build is free again
+  within CLAIM_SECONDS and its job is retried. Every save checks the claim: a worker that lost it stops at once.
+- Every save validates the whole state first, so nothing invalid ever reaches the database; apply() changes a copy
+  and swaps it in only when valid (all or nothing).
 - A step raises Pause (a component is missing: the build waits, status needs_component) or BuildFailed (status
   failed, the sender is told gently). Any other error is retried by the job queue, then the build fails.
 - Budgets (calls, tokens, working time) are checked after every step and every model call.
@@ -15,16 +19,20 @@ Step handlers live in builder/steps (one per slice); they get a StepContext and 
 
 import asyncio
 import logging
+import os
+import socket
 import time
+import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
 
 import asyncpg
+from pydantic import ValidationError
 
 from yaadein.builder import texts
 from yaadein.builder.state import STEPS, BuildState, Issue, Status
-from yaadein.core import harness
+from yaadein.core import bus, harness
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 from yaadein.core.events import add_event
@@ -34,6 +42,9 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 MAX_REPAIRS = 2
 MAX_PARALLEL = 3
+CLAIM_SECONDS = 180.0       # a claim not renewed for this long is free for another worker
+HEARTBEAT_SECONDS = 60.0    # how often a running build renews its claim (and its job's lease)
+BUILD = "build"             # the job kind (queued when the sender accepts a concept)
 
 
 class Pause(Exception):
@@ -42,6 +53,10 @@ class Pause(Exception):
 
 class BuildFailed(Exception):
     """The build gives up. `reason` is for us (no personal content); the sender gets a gentle message."""
+
+
+class LostClaim(Exception):
+    """Another worker took the build over (this one stopped renewing in time). Stop without saving anything."""
 
 
 class StepFailed(Exception):
@@ -65,10 +80,35 @@ class Made:
 class StepContext:
     build_id: int
     state: BuildState
+    owner: str | None = None                 # the claim this run holds; None = no claim (e.g. failing a dead job)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    _valid: dict | None = None               # the last state that passed validation (what's in the database)
+
+    def __post_init__(self) -> None:
+        self._valid = self.state.model_dump(mode="json")
+
+    def check(self) -> dict:
+        """The state as saved, if it is valid; BuildFailed (naming the bad field) if a step left it invalid."""
+        data = self.state.model_dump(mode="json", warnings=False)
+        try:
+            BuildState.model_validate(data)
+        except ValidationError as e:
+            err = e.errors()[0]
+            raise BuildFailed(f"invalid build state at {'.'.join(map(str, err['loc']))}: {err['msg']}") from None
+        return data
 
     async def save(self, status: Status = "running", reason: str | None = None) -> None:
-        await db.execute(Q.save_build, self.build_id, self.state.model_dump(mode="json"), self.state.step, status, reason)
+        """Validate the whole state, then write it, if this run still holds the build's claim."""
+        try:
+            data = self.check()
+        except BuildFailed:
+            if status != "failed":
+                raise
+            data = self._valid                  # failing: keep the last good state; the reason is what matters
+        saved = await db.fetchval(Q.save_build, self.build_id, data, data["step"], status, reason, self.owner)
+        if saved is None:
+            raise LostClaim(f"build {self.build_id}: another worker holds the claim")
+        self._valid = data
 
     async def spend(self, made: Made) -> None:
         b = self.state.budget
@@ -87,9 +127,12 @@ class StepContext:
             await add_event(conn, self.state.gift_id, type_, data)
 
     async def apply(self, change: Callable[[BuildState], None]) -> None:
-        """Apply one parallel piece's result to the state and save it, one piece at a time."""
+        """Apply one parallel piece's result and save it, one piece at a time, all or nothing: the change runs on a
+        copy, and only a copy that passes validation replaces the state. A failing change leaves no trace."""
         async with self.lock:
-            change(self.state)
+            draft = self.state.model_copy(deep=True)
+            change(draft)
+            self.state = BuildState.model_validate(draft.model_dump(mode="json", warnings=False))
             await self.save()
 
 
@@ -105,9 +148,9 @@ async def attempt(ctx: StepContext, step: str, key: str, produce: Callable[[list
     issues: list[Issue] = []
     for n in range(1, max_repairs + 2):
         made = await produce(issues)
-        await ctx.spend(made)
         issues = check(made.output)
-        await ctx.record(step, key, n, not issues, made, issues)
+        await ctx.record(step, key, n, not issues, made, issues)   # recorded first, so even an over-budget call is kept
+        await ctx.spend(made)
         if not issues:
             if n > 1:
                 harness.record("builder", "repaired", rule=step, attempts=n)
@@ -149,30 +192,60 @@ async def start(conn: asyncpg.Connection, gift_id, concept_id: int, fresh: bool 
     return await conn.fetchrow(Q.insert_build, gift_id, concept_id, state.step, state.model_dump(mode="json"))
 
 
-async def run(build_id: int, steps: dict[str, StepHandler] | None = None) -> Status | None:
+async def run(build_id: int, steps: dict[str, StepHandler] | None = None, job: tuple[int, str] | None = None,
+              owner: str | None = None) -> Status | None:
     """Run (or resume) a build until it is ready, waits or fails. Returns the final status, or None if another
-    worker is running it or it isn't running."""
+    worker holds the build, it isn't running, or the claim was lost on the way.
+    job=(job id, worker name): the job whose lease the heartbeat keeps alive while the build runs."""
     steps = steps or default_steps()
-    async with db.acquire() as lock_conn:
-        if not await lock_conn.fetchval("SELECT pg_try_advisory_lock($1)", build_id):
-            log.info("build %s is being run by another worker", build_id)
-            return None
+    owner = owner or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+    if await db.fetchrow(Q.claim_build, build_id, owner, CLAIM_SECONDS) is None:
+        log.info("build %s is held by another worker", build_id)
+        return None
+    work = asyncio.create_task(_run(build_id, steps, owner))
+    lost = asyncio.Event()                     # set by the heartbeat when the claim is gone
+    beat = asyncio.create_task(_heartbeat(build_id, owner, job, work, lost))
+    try:
+        return await work
+    except (LostClaim, asyncio.CancelledError) as e:
+        if isinstance(e, asyncio.CancelledError) and not lost.is_set():
+            raise                              # the worker itself is stopping: not ours to swallow
+        log.warning("build %s: claim lost to another worker; stopped", build_id)
+        harness.record("builder", "claim_lost")
+        return None
+    finally:
+        beat.cancel()
+        await db.execute(Q.release_build_claim, build_id, owner)
+
+
+async def _heartbeat(build_id: int, owner: str, job: tuple[int, str] | None, work: asyncio.Task,
+                     lost: asyncio.Event) -> None:
+    """Every HEARTBEAT_SECONDS: renew the build's claim and the job's lease. If the claim is gone (another worker
+    took over after we failed to renew in time), stop the build at once rather than spend more on it."""
+    while True:
+        await asyncio.sleep(HEARTBEAT_SECONDS)
         try:
-            return await _run(build_id, steps)
-        finally:
-            await lock_conn.fetchval("SELECT pg_advisory_unlock($1)", build_id)
+            if await db.fetchval(Q.renew_build_claim, build_id, owner, CLAIM_SECONDS) is None:
+                lost.set()
+                work.cancel()
+                return
+            if job is not None:
+                await db.fetchval(Q.renew_job_lease, job[0], job[1], CLAIM_SECONDS)
+        except Exception:   # a missed beat is fine (the claim outlasts a few); the next one tries again
+            log.exception("build %s: heartbeat failed", build_id)
 
 
-async def _run(build_id: int, steps: dict[str, StepHandler]) -> Status | None:
+async def _run(build_id: int, steps: dict[str, StepHandler], owner: str) -> Status | None:
     row = await db.fetchrow(Q.get_build, build_id)
     if row is None or row["status"] != "running":
         return None
-    ctx = StepContext(build_id, BuildState.model_validate(row["state"]))
+    ctx = StepContext(build_id, BuildState.model_validate(row["state"]), owner)
     try:
         for step in STEPS[STEPS.index(ctx.state.step):] if ctx.state.step in STEPS else ():
             await ctx.event(E.BUILD_PROGRESS, {"step": step, "text": texts.PROGRESS[step]})
             t0 = time.monotonic()
             await steps[step](ctx)
+            ctx.check()                         # before anything reads what the step left behind
             ctx.state.budget.seconds += time.monotonic() - t0
             harness.record("builder", "step", rule=step, seconds=round(time.monotonic() - t0, 1))
             if (over := ctx.state.budget.over()) is not None:
@@ -205,14 +278,10 @@ async def fail(ctx: StepContext, reason: str) -> None:
 
 async def resume(build_id: int) -> bool:
     """After a pause (components built by hand): mark it running again and queue it. False if it wasn't waiting."""
-    from yaadein.core import bus
     async with db.acquire() as conn, conn.transaction():
         row = await conn.fetchrow(Q.lock_build, build_id)
         if row is None or row["status"] != "needs_component":
             return False
-        await conn.execute(Q.save_build, build_id, row["state"], row["step"], "running", None)
+        await conn.execute(Q.save_build, build_id, row["state"], row["step"], "running", None, None)
         await bus.enqueue(conn, BUILD, row["gift_id"], {"concept_id": row["concept_id"], "build_id": build_id})
     return True
-
-
-BUILD = "build"   # the job kind (queued when the sender accepts a concept)

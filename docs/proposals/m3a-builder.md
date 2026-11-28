@@ -70,6 +70,13 @@ Rules:
 - **Agents get a view, never the state.** The orchestrator builds each agent's input from the state (the Director
   gets the brief and concept; an Author gets only its component brief, so it never sees personal content), checks
   what comes back, and writes it in. Nothing else changes the state.
+- **One runner per build, without holding a connection.** The worker claims the build with a conditional update
+  (`locked_by`, `locked_until`); a heartbeat renews the claim and the job's lease every minute. A dead worker stops
+  renewing, so its build is free again within 3 minutes and its job is retried. Every save checks the claim, so a
+  worker that lost it can't overwrite the new owner; the heartbeat also stops such a run mid-step.
+- **Nothing invalid is saved.** The state is validated after every step and before every save; `apply()` changes
+  a copy and swaps it in only if valid (all or nothing). An invalid state fails the build cleanly and keeps the last
+  good state in the database, so it stays resumable.
 - **Agents never talk directly.** Typed messages (`clarify`, `propose_alternative`, `review`, `request`,
   `blocker`) go through the orchestrator, which records them in `messages` and limits the rounds.
 
