@@ -265,8 +265,17 @@ async def test_one_build_per_accepted_concept(database, accepted):
 
 async def test_steps_not_built_yet_stop_with_a_clear_reason(database, accepted):
     build_id = await _new_build(database, accepted)
+
+    async def designed(ctx):
+        pass
+    assert await O.run(build_id, {**O.default_steps(), "design": designed}) == "failed"
+    assert (await database.fetchrow(Q.get_build, build_id))["reason"] == "the match step isn't built yet"
+
+
+async def test_a_stored_concept_that_is_not_valid_fails_the_build_at_once(database, accepted):
+    build_id = await _new_build(database, accepted)               # the fixture's concept is only {"title": ...}
     assert await O.run(build_id) == "failed"
-    assert (await database.fetchrow(Q.get_build, build_id))["reason"] == "the design step isn't built yet"
+    assert "doesn't match its schema" in (await database.fetchrow(Q.get_build, build_id))["reason"]
 
 
 async def test_the_worker_builds_from_the_accept_job(database, accepted, monkeypatch):

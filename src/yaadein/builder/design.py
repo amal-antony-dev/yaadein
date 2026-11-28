@@ -244,8 +244,11 @@ async def step(ctx: StepContext) -> None:
         brief = await load_brief(conn, ctx.state.gift_id)
     if row is None:
         raise BuildFailed("design: the accepted concept is gone")
+    try:
+        concept = Concept.model_validate(row["data"])
+    except ValidationError as e:   # retrying can't fix stored data: fail clearly at once
+        raise BuildFailed(f"design: the accepted concept doesn't match its schema ({e.error_count()} errors)") from None
     machine = gift["concepts_machine"] or {}
-    design = await design_gift(ctx, brief, Concept.model_validate(row["data"]), machine.get("target") or "both",
-                               machine.get("vibe"))
+    design = await design_gift(ctx, brief, concept, machine.get("target") or "both", machine.get("vibe"))
     ctx.state.design = design.model_dump(exclude={"scenes"})
     ctx.state.scenes = [SceneState(index=i, design=s.model_dump()) for i, s in enumerate(design.scenes)]
