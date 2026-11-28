@@ -67,6 +67,76 @@ CREATE SEQUENCE public.answers_id_seq
 ALTER SEQUENCE public.answers_id_seq OWNED BY public.answers.id;
 
 --
+-- Name: build_steps; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.build_steps (
+    id bigint NOT NULL,
+    build_id bigint NOT NULL,
+    step text NOT NULL,
+    key text DEFAULT ''::text NOT NULL,
+    attempt integer NOT NULL,
+    ok boolean NOT NULL,
+    output jsonb,
+    issues jsonb DEFAULT '[]'::jsonb NOT NULL,
+    model text,
+    tokens integer,
+    seconds real,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: build_steps_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.build_steps_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: build_steps_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.build_steps_id_seq OWNED BY public.build_steps.id;
+
+--
+-- Name: builds; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.builds (
+    id bigint NOT NULL,
+    gift_id uuid NOT NULL,
+    concept_id bigint NOT NULL,
+    status text DEFAULT 'running'::text NOT NULL,
+    step text NOT NULL,
+    state jsonb NOT NULL,
+    reason text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT builds_status_check CHECK ((status = ANY (ARRAY['running'::text, 'needs_component'::text, 'ready'::text, 'failed'::text, 'cancelled'::text])))
+);
+
+--
+-- Name: builds_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.builds_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: builds_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.builds_id_seq OWNED BY public.builds.id;
+
+--
 -- Name: concepts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -360,6 +430,18 @@ CREATE TABLE public.uploads (
 ALTER TABLE ONLY public.answers ALTER COLUMN id SET DEFAULT nextval('public.answers_id_seq'::regclass);
 
 --
+-- Name: build_steps id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_steps ALTER COLUMN id SET DEFAULT nextval('public.build_steps_id_seq'::regclass);
+
+--
+-- Name: builds id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.builds ALTER COLUMN id SET DEFAULT nextval('public.builds_id_seq'::regclass);
+
+--
 -- Name: concepts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -408,6 +490,20 @@ ALTER TABLE ONLY public.answers
 
 ALTER TABLE ONLY public.answers
     ADD CONSTRAINT answers_pkey PRIMARY KEY (id);
+
+--
+-- Name: build_steps build_steps_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_steps
+    ADD CONSTRAINT build_steps_pkey PRIMARY KEY (id);
+
+--
+-- Name: builds builds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.builds
+    ADD CONSTRAINT builds_pkey PRIMARY KEY (id);
 
 --
 -- Name: concepts concepts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -487,6 +583,24 @@ ALTER TABLE ONLY public.uploads
     ADD CONSTRAINT uploads_pkey PRIMARY KEY (id);
 
 --
+-- Name: build_steps_build; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX build_steps_build ON public.build_steps USING btree (build_id, step, key, attempt);
+
+--
+-- Name: builds_gift; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX builds_gift ON public.builds USING btree (gift_id, created_at DESC);
+
+--
+-- Name: builds_one_active; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX builds_one_active ON public.builds USING btree (gift_id) WHERE (status = ANY (ARRAY['running'::text, 'needs_component'::text]));
+
+--
 -- Name: concepts_gift; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -552,6 +666,27 @@ CREATE TRIGGER jobs_notify AFTER INSERT ON public.jobs FOR EACH ROW EXECUTE FUNC
 
 ALTER TABLE ONLY public.answers
     ADD CONSTRAINT answers_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE CASCADE;
+
+--
+-- Name: build_steps build_steps_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.build_steps
+    ADD CONSTRAINT build_steps_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
+
+--
+-- Name: builds builds_concept_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.builds
+    ADD CONSTRAINT builds_concept_id_fkey FOREIGN KEY (concept_id) REFERENCES public.concepts(id) ON DELETE CASCADE;
+
+--
+-- Name: builds builds_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.builds
+    ADD CONSTRAINT builds_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE CASCADE;
 
 --
 -- Name: concepts concepts_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

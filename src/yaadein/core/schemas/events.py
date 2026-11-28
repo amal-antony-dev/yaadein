@@ -18,3 +18,9 @@ CONCEPT_REFINING = "concept.refining"         # {text}
 CONCEPT_UPDATED = "concept.updated"           # {concept, change_summary}
 CONCEPT_CONFLICT = "concept.conflict"         # {concept_id, message}
 CONCEPT_ACCEPTED = "concept.accepted"         # {concept_id, text}
+
+# builder
+BUILD_PROGRESS = "build.progress"             # {step, text}
+BUILD_WAITING = "build.waiting"               # {text}: paused for a component we build by hand
+BUILD_READY = "build.ready"                   # {text}: the preview is ready
+BUILD_FAILED = "build.failed"                 # {message}

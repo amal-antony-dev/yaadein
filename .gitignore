@@ -8,3 +8,4 @@ player/node_modules/
 player/dist/
 player/src/kit/registry.generated.ts
 player/src/kit/components/
+docs/notes/
