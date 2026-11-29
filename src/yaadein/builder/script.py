@@ -29,11 +29,12 @@ from yaadein.core import kit
 from yaadein.core.config import ROOT
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
-from yaadein.core.schemas.scene import Editable, Manifest, Music, Scene, Script, Theme
+from yaadein.core.schemas.scene import Editable, Ending, Manifest, Music, Scene, Script, Theme
 
 log = logging.getLogger(__name__)
 P = director.P
 MAX_TOKENS = 4000
+LETTER_STYLE = "kit:text/letter@1"
 EXAMPLE = ROOT / "library" / "gifts" / "chennai-mail" / "scene.json"   # fictional, hand-written (M0)
 
 
@@ -175,6 +176,16 @@ def theme_of(design: GiftDesign) -> Theme:
 
 def player_version() -> str:
     return json.loads((ROOT / "player" / "package.json").read_text())["version"]
+
+
+def assemble(state, target: str, editables: dict[str, dict]) -> tuple[Script, Manifest]:
+    """The whole gift from a build state: every scripted scene, the theme, the closing letter, the manifest.
+    Raises ValidationError if a stored piece doesn't fit the format."""
+    design = GiftDesign.model_validate({**state.design, "scenes": [s.design for s in state.scenes]})
+    script = Script(format=1, player=player_version(), target=target, theme=theme_of(design),
+                    scenes=[Scene.model_validate(s.script) for s in state.scenes],
+                    ending=Ending(text="letter", style=LETTER_STYLE, then="signoff"))
+    return script, Manifest.model_validate({"editables": editables})
 
 
 # ---- code checks --------------------------------------------------------------------------------------------------

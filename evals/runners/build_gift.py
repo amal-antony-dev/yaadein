@@ -10,7 +10,7 @@ end to end today; the report lists every one. This is a test of the pipeline, no
   - the object the recipient touches: the "almost" base component, else a kit prop with the right gesture
     (tap: the snack packet, hold: the desk lamp)
   - any other missing object or effect: left out (lines placed on it move to a screen caption)
-The closing letter and sign-off are placeholders until the texts step (slice 4).
+The closing letter and sign-off are written by the production texts step (Director draft + checker review).
 Output in evals/results/<timestamp>-build-gift/ (git-ignored): gift/, report.md, steps.jsonl.
 """
 
@@ -26,12 +26,15 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from director_design import EvalContext  # noqa: E402
+from yaadein.builder import letter as L  # noqa: E402
 from yaadein.builder import match as M  # noqa: E402
 from yaadein.builder import script as S  # noqa: E402
 from yaadein.builder.design import GiftDesign  # noqa: E402
-from yaadein.builder.orchestrator import StepFailed  # noqa: E402
+from yaadein.builder.orchestrator import BuildFailed, StepFailed  # noqa: E402
 from yaadein.builder.state import BuildState  # noqa: E402
 from yaadein.builder.validate import validate  # noqa: E402
+from yaadein.concepts.brief import build_brief  # noqa: E402
+from yaadein.concepts.schemas import Concept  # noqa: E402
 from yaadein.core import kit  # noqa: E402
 from yaadein.core.schemas.scene import Editable, Ending, Manifest, Script  # noqa: E402
 
@@ -65,7 +68,10 @@ def with_stand_ins(i: int, design: GiftDesign, m: M.SceneMatch, notes: list[str]
 async def main() -> None:
     design = GiftDesign.model_validate_json(Path(sys.argv[1]).read_text())
     fixed = json.loads((ROOT / "evals" / "concepts" / "rohan-kavu.json").read_text())
-    titles = next(([s["title"] for s in c["scenes"]] for c in fixed["concepts"] if len(c["scenes"]) == len(design.scenes)), [])
+    concept = next((Concept.model_validate(c) for c in fixed["concepts"] if len(c["scenes"]) == len(design.scenes)), None)
+    titles = [s.title for s in concept.scenes] if concept else []
+    raw = json.loads((ROOT / "evals" / "briefs" / "rohan-kavu.json").read_text())
+    brief = build_brief(raw["basics"], raw["answers"], raw["facts"])
     out = ROOT / "evals" / "results" / f"{datetime.now():%Y%m%d-%H%M}-build-gift"
     (out / "gift").mkdir(parents=True)
     ctx = EvalContext(0, BuildState(gift_id=uuid4(), concept_id=0))
@@ -86,9 +92,15 @@ async def main() -> None:
     editables = {}
     for i, ds in enumerate(design.scenes):
         editables.update(S.lines_manifest(S.line_ids(i, ds)))
-    editables["letter"] = Editable(value="(placeholder until the texts step) " + design.ending, kind="long-text",
-                                   max_chars=900, source="drafted")
-    editables["signoff"] = Editable(value="(sign-off placeholder)", max_chars=40, source="drafted")
+    try:
+        drafted = await L.write_texts(ctx, brief, concept, design)
+        editables.update({k: Editable.model_validate(v) for k, v in L.editables(drafted).items()})
+        notes.append(f"letter: {len(drafted.letter)} chars; sign-off: {drafted.signoff!r}")
+    except BuildFailed as e:
+        notes.append(f"TEXTS FAILED: {e}")
+        editables["letter"] = Editable(value="(the texts step failed) " + design.ending, kind="long-text",
+                                       max_chars=900, source="drafted")
+        editables["signoff"] = Editable(value="(no sign-off)", max_chars=40, source="drafted")
     script = Script(format=1, player=S.player_version(), target="both", theme=S.theme_of(design), scenes=scenes,
                     ending=Ending(text="letter", style="kit:text/letter@1", then="signoff"))
     manifest = Manifest(editables=editables)
@@ -103,6 +115,10 @@ async def main() -> None:
               f"model calls: {len(ctx.attempts)}; repairs: {sum(a['attempt'] > 1 for a in ctx.attempts)}; "
               f"tokens: {sum(a['tokens'] or 0 for a in ctx.attempts)}", "", "## Stand-ins and failures", *[f"- {n}" for n in notes],
               "", "## Validator issues", *[f"- {i}" for i in issues], "",
+              "## The letter", "", editables["letter"].value, "", editables["signoff"].value, "",
+              "## Texts attempts", *[f"- {a['key']} #{a['attempt']}: issues {a['rules'] or 'none'}"
+                                     + (f"; findings {a['output']}" if a["key"].startswith("check") else "")
+                                     for a in ctx.attempts if a.get("step") == "texts"], "",
               f"Play it: cd player && GIFT={out / 'gift'} npm run dev"]
     (out / "report.md").write_text("\n".join(report) + "\n")
     print("\n".join(report))

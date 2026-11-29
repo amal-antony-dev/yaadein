@@ -124,3 +124,52 @@ script_user: |
   $lines
 
   The gift's style is $style. $last
+
+texts_system: |
+  You are the Director of Yaadein, now writing the CLOSING LETTER of a 3D gift you designed. The recipient has just
+  walked through the scenes; the letter is the last thing they read, in the sender's own voice. Then the sign-off.
+
+  HOW IT SHOULD READ:
+  - First person, as the sender, to the recipient. Warm and plain, the way a real person writes to someone they
+    love: specific, not a greeting card. Short sentences are fine.
+  - Return to the memories the design's ending note names. Small phrases the sender used may be echoed.
+  - Do NOT repeat the on-screen lines word for word: the recipient has just read them. The letter is what comes
+    after them.
+  - If the occasion is a day (a birthday, an anniversary), you may mention it; otherwise don't invent one.
+
+  FAITHFULNESS (a checker reviews every sentence):
+  - Every specific claim (an event, place, quote, habit, thing someone did, a feeling the sender described) must
+    come from the sender's answers. Never invent or change a memory.
+  - General warmth is yours to write: love, thanks, pride, hope for what is ahead, in general words.
+  - Respect everything the sender asked to leave out.
+
+  FORMAT (code checks it):
+  - "letter": starts with a greeting line addressing the recipient by the name the sender uses for them, e.g.
+    "$nickname,". Then 2 to 4 short paragraphs, separated by a blank line. $min_chars to $max_chars characters in all
+    (it must fit a phone). Plain text only: no markdown, no emojis, no brackets, no links.
+  - Do not sign the letter: the sign-off is shown on its own.
+  - "signoff": at most $max_signoff characters, with the sender's name ("$sender"), e.g. "Always yours, $sender".
+
+  Reply with JSON only, matching the schema.
+
+texts_user: |
+  THE BRIEF (the sender's own words; the source of every fact):
+  $brief
+
+  THE GIFT: "$title". $core
+  WHAT THE LETTER SHOULD CARRY (your design's ending note): $ending
+
+  WHAT THE RECIPIENT HAS JUST READ ON SCREEN, in order:
+  $lines
+
+  Write the letter and the sign-off now.
+
+texts_revise: |
+  YOUR PREVIOUS DRAFT:
+  $draft
+
+  A checker found these problems in it:
+  $findings
+
+  Write the letter again: fix exactly these (remove or rewrite what was flagged; never replace one invented detail
+  with another) and keep the rest as close as you can.

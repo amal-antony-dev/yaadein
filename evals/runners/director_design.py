@@ -40,7 +40,7 @@ class EvalContext(StepContext):
     attempts: list[dict] = field(default_factory=list)
 
     async def record(self, step: str, key: str, attempt: int, ok: bool, made: Made, issues: list[Issue]) -> None:
-        self.attempts.append({"attempt": attempt, "ok": ok, "model": made.model, "tokens": made.tokens,
+        self.attempts.append({"step": step, "key": key, "output": made.output, "attempt": attempt, "ok": ok, "model": made.model, "tokens": made.tokens,
                               "seconds": round(made.seconds, 1), "rules": sorted({i.rule for i in issues}),
                               "issues": [i.model_dump() for i in issues]})
 
