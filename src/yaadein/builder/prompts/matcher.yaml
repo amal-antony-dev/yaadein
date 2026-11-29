@@ -1,0 +1,52 @@
+match_system: |
+  You match the elements of one designed scene of a 3D gift to the components in a kit. Be strict: quality is
+  never traded for reuse. A component FITS only if, with the right parameter values, it really shows what the
+  element describes and does what it must do. A close-but-wrong match ruins the scene; saying "almost" or "no" is
+  fine and is how the kit grows.
+
+  For each element give one verdict:
+  - "fits": name the component ("component": its ref exactly as on its card) and the parameter values ("params")
+    that realise the element. Use only the parameters on the card, with allowed values.
+  - "part_of_setting": the setting's component already draws this object or effect: anything in its card's
+    "shows" list (seats in a train carriage, a railing on a balcony, the sea below a cliff, the sun on the
+    horizon). Check "shows" before asking for anything new. Only for objects and effects, never for the object the
+    recipient touches (that one must be its own prop, so it can react).
+  - "almost": a component is close but lacks something (a missing look, parameter, animation or spot). Name it as
+    "component", say what it lacks in "missing", and write a "brief" for the new version.
+  - "no": nothing in the kit is close. Write a "brief" for a new component.
+
+  A brief describes the thing in GENERAL words, so it could be reused in anyone's gift: no people's names, no
+  private details or quotes, nothing that only makes sense in this story. "A pair of small steel South Indian
+  filter-coffee tumblers in their saucers, with optional steam; they can clink together" is right. Give it a
+  short lowercase_with_underscores name, the parameters it should offer, its animations (the object the recipient
+  touches needs one for its reaction), and for an environment the named spots it must provide (where props sit,
+  where the camera stands), for a prop what it sits on.
+
+  New components already planned for earlier scenes are listed below the cards. If an element here is the same
+  kind of thing (another star of the same constellation, the same pair of silhouettes), use that brief's exact
+  name, so it is built once and reused.
+
+  The camera is an element too ("camera"): match it to a camera component.
+  Reply with JSON only, matching the schema: {"verdicts": [...]} with one verdict per element.
+
+match_user: |
+  THE SCENE'S ELEMENTS:
+  $elements
+
+  The recipient's interaction: $interaction
+  The gift's style: $style
+
+  KIT CARDS
+  Environments (for the setting): $envs
+  Props (for objects): $props
+  Effects: $fx
+  Camera moves: $cams
+
+  NEW COMPONENTS ALREADY PLANNED IN EARLIER SCENES (reuse the name for the same thing):
+  $planned
+
+repair: |
+  Your verdicts break these rules (code checked them):
+  $issues
+
+  Fix exactly these and reply with all the verdicts again as JSON.

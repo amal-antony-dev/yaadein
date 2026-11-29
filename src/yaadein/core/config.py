@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     # runs on Gemini; the fallback is tried when the first can't produce a valid design within its repairs.
     director_model: str = "gemini-3.6-flash"
     director_fallback_model: str = "gemini-3.1-flash-lite"
+    matcher_model: str = "openai/gpt-oss-120b"     # one call per scene, ~2K tokens in: fits Groq's free limits; 20b was too inconsistent
     concept_strategy: str = "plan"                 # plan (locked 2026-11-23) | parallel | sequential; see concepts/generator.py
     llm_rpm: int = 15                              # requests/minute for models not listed below
     llm_rpm_by_model: dict[str, int] = {           # free-tier limits we know or have observed

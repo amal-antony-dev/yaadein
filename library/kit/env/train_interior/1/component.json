@@ -68,5 +68,13 @@
     "toon",
     "pastel"
   ],
-  "status": "stable"
+  "status": "stable",
+  "shows": [
+    "facing seats on both sides of the aisle",
+    "a small table by the window between the seats",
+    "windows with scenery passing outside (lights at night, fields or the sea)",
+    "rain streaking the window glass",
+    "overhead lamps",
+    "the carriage walls, floor and aisle"
+  ]
 }

@@ -185,6 +185,7 @@ class KitComponent(Strict):
     footprint: tuple[float, float] | None = None   # props: width x depth in metres
     animations: list[str] = Field(default_factory=list)
     styles: list[str] = Field(default_factory=list)  # empty = works with any style
+    shows: list[str] = Field(default_factory=list)   # environments: what the place visibly contains (for matching)
     status: Literal["draft", "candidate", "stable", "deprecated"] = "stable"
 
     @property

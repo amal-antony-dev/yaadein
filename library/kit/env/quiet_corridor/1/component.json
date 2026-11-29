@@ -60,5 +60,14 @@
     "toon",
     "pastel"
   ],
-  "status": "stable"
+  "status": "stable",
+  "shows": [
+    "a long bench along one wall",
+    "a small side table at the end of the bench",
+    "doors along the walls",
+    "handrails",
+    "ceiling light panels",
+    "a tiled floor",
+    "a window at the far end showing the sky (the moon at night)"
+  ]
 }

@@ -59,5 +59,14 @@
     "toon",
     "pastel"
   ],
-  "status": "stable"
+  "status": "stable",
+  "shows": [
+    "a grassy cliff top with tufts of grass",
+    "a sandy path leading to the edge",
+    "the cliff edge and its rocky face falling to the sea",
+    "a rock near the edge",
+    "the sea far below (calm or wavy)",
+    "a wide sky with the sun low on the horizon (or the moon at night)",
+    "the sun's glints on the water"
+  ]
 }
