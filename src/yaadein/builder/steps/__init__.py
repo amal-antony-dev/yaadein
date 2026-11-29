@@ -15,10 +15,11 @@ STEP_HANDLERS: dict[str, StepHandler] = {step: _not_built(step) for step in STEP
 
 
 def _register() -> None:
-    from yaadein.builder import design, match
+    from yaadein.builder import design, match, script
     STEP_HANDLERS["design"] = design.step
     STEP_HANDLERS["match"] = match.step
     STEP_HANDLERS["build_components"] = match.build_components
+    STEP_HANDLERS["script"] = script.step
 
 
 _register()

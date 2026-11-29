@@ -13,6 +13,7 @@ from yaadein.builder import orchestrator as O
 from yaadein.builder.state import BuildState
 from yaadein.concepts.brief import build_brief
 from yaadein.concepts.schemas import Concept
+from yaadein.core import llm as llm_client
 from yaadein.core.db.repo import Q
 from yaadein.core.llm import LLMResult
 
@@ -114,7 +115,7 @@ async def test_a_broken_design_is_repaired_with_the_exact_issues(build, monkeypa
     broken = valid_design()
     broken["scenes"][0]["lines"].pop()
     fake = FakeModel([broken, valid_design()])
-    monkeypatch.setattr(D.llm, "complete_json", fake)
+    monkeypatch.setattr(llm_client, "complete_json", fake)
     design = await D.design_gift(build, BRIEF, CONCEPT, "both", None)
     assert len(design.scenes) == len(CONCEPT.scenes)
     repair = fake.calls[1]["messages"]
@@ -127,7 +128,7 @@ async def test_a_broken_design_is_repaired_with_the_exact_issues(build, monkeypa
 
 async def test_unreadable_json_is_a_schema_issue_and_gets_repaired(build, monkeypatch):
     fake = FakeModel(['{"theme": {}}', valid_design()])
-    monkeypatch.setattr(D.llm, "complete_json", fake)
+    monkeypatch.setattr(llm_client, "complete_json", fake)
     await D.design_gift(build, BRIEF, CONCEPT, "both", None)
     assert "theme" in fake.calls[1]["messages"][-1]["content"]
 
@@ -136,14 +137,14 @@ async def test_the_fallback_model_gets_a_turn_then_the_build_fails(build, monkey
     bad = valid_design()
     bad["scenes"].pop()
     fake = FakeModel([bad] * 6)
-    monkeypatch.setattr(D.llm, "complete_json", fake)
+    monkeypatch.setattr(llm_client, "complete_json", fake)
     with pytest.raises(O.BuildFailed, match="no valid design"):
         await D.design_gift(build, BRIEF, CONCEPT, "both", None)
     assert [c["model"] for c in fake.calls] == ["gemini-3.6-flash"] * 3 + ["gemini-3.1-flash-lite"] * 3
 
 
 async def test_the_step_puts_the_design_into_the_build_state(build, monkeypatch, database):
-    monkeypatch.setattr(D.llm, "complete_json", FakeModel([valid_design()]))
+    monkeypatch.setattr(llm_client, "complete_json", FakeModel([valid_design()]))
     await D.step(build)
     assert build.state.design["theme"]["style"] == "low_poly" and "scenes" not in build.state.design
     assert [s.index for s in build.state.scenes] == list(range(len(CONCEPT.scenes)))
@@ -170,7 +171,7 @@ async def test_an_overloaded_model_falls_back_to_the_next(build, monkeypatch):
                 raise LLMBusy("503 overloaded")
             return await super().__call__(model, *a, **kw)
     fake = Overloaded([valid_design()])
-    monkeypatch.setattr(D.llm, "complete_json", fake)
+    monkeypatch.setattr(llm_client, "complete_json", fake)
     await D.design_gift(build, BRIEF, CONCEPT, "both", None)
     assert [c["model"] for c in fake.calls] == ["gemini-3.6-flash", "gemini-3.1-flash-lite"]
 
@@ -180,7 +181,7 @@ async def test_when_every_model_is_unavailable_the_job_retries_later(build, monk
 
     async def down(*a, **kw):
         raise LLMBusy("503 overloaded")
-    monkeypatch.setattr(D.llm, "complete_json", down)
+    monkeypatch.setattr(llm_client, "complete_json", down)
     with pytest.raises(LLMBusy):          # not BuildFailed: the queue retries the job, the build resumes at design
         await D.design_gift(build, BRIEF, CONCEPT, "both", None)
 

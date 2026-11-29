@@ -150,6 +150,8 @@ async def complete_json(model: str, system: str, messages: list[dict], schema: t
             await asyncio.sleep(wait)
         except LLMError:
             raise
+        except (ValueError, TypeError) as e:   # the request itself is wrong (e.g. a schema the provider rejects):
+            raise LLMError(f"{model}: request rejected: {e}") from e   # retrying can't help
         except Exception as e:   # network trouble (disconnects, timeouts, DNS ...): temporary, so retry
             harness.record("llm", "network_retry", rule=type(e).__name__, model=model, gave_up=wait is None)
             if wait is None:

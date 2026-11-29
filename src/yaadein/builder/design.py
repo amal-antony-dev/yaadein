@@ -11,26 +11,20 @@ Director as precise corrections (orchestrator.attempt, at most 2 repairs).
 """
 
 import json
-import logging
 import re
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from yaadein.builder.orchestrator import BuildFailed, Made, StepContext, StepFailed, attempt
+from yaadein.builder import director
+from yaadein.builder.orchestrator import BuildFailed, StepContext, StepFailed
 from yaadein.builder.state import Issue, SceneState
 from yaadein.concepts.brief import Brief, load_brief
 from yaadein.concepts.schemas import Concept
-from yaadein.core import harness, llm
-from yaadein.core.config import settings
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
-from yaadein.core.prompts import load_prompts
 
-log = logging.getLogger(__name__)
-P = load_prompts(Path(__file__).parent / "prompts" / "director.yaml")
-WAIT = 180.0              # background work can wait for rate-limit room
+P = director.P
 MAX_TOKENS = 6000         # the design is the Director's biggest single output
 MIN_OBJECTS, MAX_OBJECTS, MAX_EFFECTS = 2, 6, 3   # per scene: enough to make a place real; light enough for phones
 MAX_ENDING = 400          # the ending says what the letter should carry; the letter itself is written later
@@ -185,10 +179,6 @@ def design_issues(design: GiftDesign, concept: Concept) -> list[Issue]:
 
 # ---- the step -----------------------------------------------------------------------------------------------------
 
-def director_models() -> list[str]:
-    return [m for m in (settings().director_model, settings().director_fallback_model) if m]
-
-
 def prompt(brief: Brief, concept: Concept, target: str, vibe: str | None) -> tuple[str, str]:
     system = P.render("design_system")
     user = P.render("design_user", brief=brief.text, concept=json.dumps(concept.model_dump(), ensure_ascii=False, indent=1),
@@ -198,43 +188,13 @@ def prompt(brief: Brief, concept: Concept, target: str, vibe: str | None) -> tup
 
 
 async def design_gift(ctx: StepContext, brief: Brief, concept: Concept, target: str, vibe: str | None) -> GiftDesign:
-    """The Director's design, checked and repaired; tries the fallback model if the first one can't get it right."""
+    """The Director's design, checked and repaired; the fallback model gets a turn if the first can't get it right."""
     system, user = prompt(brief, concept, target, vibe)
-    last: StepFailed | llm.LLMError | None = None
-    for model in director_models():
-        messages = [{"role": "user", "content": user}]
-
-        async def produce(issues: list[Issue]) -> Made:
-            if issues:   # repair: the reply it gave, then exactly what to fix
-                messages.extend([{"role": "assistant", "content": produce.last},
-                                 {"role": "user", "content": P.render("repair", issues="\n".join(
-                                     f"- {i.path}: {i.message}" for i in issues))}])
-            r = await llm.complete_json(model, system, messages, GiftDesign, temperature=0.8, max_wait=WAIT,
-                                        max_tokens=MAX_TOKENS)
-            produce.last = r.raw
-            return Made(output=r.raw, model=model, tokens=r.tokens, seconds=r.seconds)
-        produce.last = ""
-
-        def check(raw: str) -> list[Issue]:
-            try:
-                return design_issues(GiftDesign.model_validate_json(raw), concept)
-            except ValidationError as e:
-                return [Issue(path=".".join(map(str, err["loc"])) or "design", rule="schema", message=err["msg"])
-                        for err in e.errors()[:8]]
-
-        try:
-            return GiftDesign.model_validate_json(await attempt(ctx, "design", model, produce, check))
-        except StepFailed as e:
-            log.warning("design with %s failed after repairs: %s", model, e)
-            harness.record("builder", "model_fallback", rule="design_invalid", model=model)
-            last = e
-        except llm.LLMError as e:   # overloaded or unreachable after the client's own retries: try the next model
-            log.warning("design with %s unavailable: %s", model, e)
-            harness.record("builder", "model_fallback", rule="provider", model=model)
-            last = e
-    if isinstance(last, llm.LLMError):
-        raise last              # every model unavailable: the job queue retries the build later
-    raise BuildFailed(f"design: no valid design after repairs ({last})")
+    try:
+        return await director.ask(ctx, "design", "", system, user, GiftDesign,
+                                  lambda d: design_issues(d, concept), MAX_TOKENS, temperature=0.8)
+    except StepFailed as e:
+        raise BuildFailed(f"design: no valid design after repairs ({e})") from None
 
 
 async def step(ctx: StepContext) -> None:

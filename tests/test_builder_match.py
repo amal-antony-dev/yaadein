@@ -10,6 +10,7 @@ from yaadein.builder import match as M
 from yaadein.builder import orchestrator as O
 from yaadein.builder.design import GiftDesign
 from yaadein.builder.state import BuildState, ComponentBrief, ComponentState, SceneState
+from yaadein.core import llm as llm_client
 from yaadein.core.db.repo import Q
 from yaadein.core.llm import LLMResult
 from test_builder_design import CONCEPT, FakeModel, valid_design
@@ -129,11 +130,13 @@ def per_scene(scene_override: dict[int, dict]) -> list[dict]:
 async def test_the_step_matches_every_scene_and_writes_briefs(designed, monkeypatch):
     no_kolam = {"object_0": {"verdict": "no", "component": None, "params": {}, "brief": brief(
         "kolam", "A rice-flour kolam pattern drawn on the floor that draws itself line by line when held")}}
-    monkeypatch.setattr(M.llm, "complete_json", FakeModel(per_scene({1: no_kolam, 3: no_kolam})))
+    monkeypatch.setattr(llm_client, "complete_json", FakeModel(per_scene({1: no_kolam, 3: no_kolam})))
     await M.step(designed)
     assert all(s.matches for s in designed.state.scenes)
     assert list(designed.state.components) == ["kolam"]
     assert designed.state.components["kolam"].brief.used_in == [1, 3]
+    built_as = [v.get("build") for s in designed.state.scenes for v in s.matches if v["element"].startswith("object_")]
+    assert built_as == [None, "kolam", None, "kolam"]            # each verdict knows its component
 
     with pytest.raises(O.Pause, match="1 component.*kolam"):
         await M.build_components(designed)
@@ -143,11 +146,11 @@ async def test_the_step_matches_every_scene_and_writes_briefs(designed, monkeypa
 async def test_a_bad_verdict_is_repaired_and_a_hopeless_one_fails_the_build(designed, monkeypatch):
     bad = verdicts(object_0={"component": "kit:prop/teapot@1"})
     fake = FakeModel([bad, *per_scene({})])
-    monkeypatch.setattr(M.llm, "complete_json", fake)
+    monkeypatch.setattr(llm_client, "complete_json", fake)
     await M.step(designed)
     assert "is not in the kit" in fake.calls[1]["messages"][-1]["content"]
 
-    monkeypatch.setattr(M.llm, "complete_json", FakeModel([bad] * 3))
+    monkeypatch.setattr(llm_client, "complete_json", FakeModel([bad] * 3))
     with pytest.raises(O.BuildFailed, match="match: scene 0"):
         await M.step(designed)
 
@@ -191,7 +194,7 @@ async def test_later_scenes_see_the_briefs_planned_so_far(designed, monkeypatch)
     kolam = {"object_0": {"verdict": "no", "component": None, "params": {}, "brief": brief(
         "kolam", "A rice-flour kolam pattern drawn on the floor that draws itself line by line when held")}}
     fake = FakeModel(per_scene({0: kolam}))
-    monkeypatch.setattr(M.llm, "complete_json", fake)
+    monkeypatch.setattr(llm_client, "complete_json", fake)
     await M.step(designed)
     assert "(none yet)" in fake.calls[0]["messages"][0]["content"]
     assert "- kolam: A rice-flour kolam pattern" in fake.calls[1]["messages"][0]["content"]
@@ -225,7 +228,7 @@ def test_near_identical_briefs_from_different_scenes_are_merged_by_code():
     """Seen from a real model: the same star described word for word, under two different names."""
     def b(id_, what, used, kind="fx"):
         return ComponentBrief(id=id_, kind=kind, what=what, used_in=[used])
-    merged = M._merge_near_duplicates({
+    merged, alias = M._merge_near_duplicates({
         "glowing_star_particle": b("glowing_star_particle", "a small bright star particle that appears in the sky and glows softly", 1),
         "star_particle_3": b("star_particle_3", "a small bright star particle that appears in the sky and glows softly", 2),
         "sea_sparkles": b("sea_sparkles", "soft glowing sparkles that dance on the water surface", 2),
@@ -234,9 +237,10 @@ def test_near_identical_briefs_from_different_scenes_are_merged_by_code():
     })
     assert list(merged) == ["glowing_star_particle", "sea_sparkles", "coupled_silhouettes"]
     assert merged["glowing_star_particle"].used_in == [1, 2] and merged["coupled_silhouettes"].used_in == [2, 3]
+    assert alias == {"star_particle_3": "glowing_star_particle", "coupled_silhouettes_prop": "coupled_silhouettes"}
 
 
 def test_different_things_of_the_same_kind_stay_separate():
     a = ComponentBrief(id="paper_lantern", kind="prop", what="a small glowing paper lantern that floats upward when tapped")
     c = ComponentBrief(id="steel_tumblers", kind="prop", what="two steel filter coffee tumblers that clink together")
-    assert len(M._merge_near_duplicates({"paper_lantern": a, "steel_tumblers": c})) == 2
+    assert len(M._merge_near_duplicates({"paper_lantern": a, "steel_tumblers": c})[0]) == 2

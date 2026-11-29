@@ -195,10 +195,17 @@ def _shown_by_setting(element: str, brief_name: str, env: KitComponent | None) -
 # ---- turning verdicts into component briefs -----------------------------------------------------------------------
 
 def briefs_from(matches: list[tuple[int, SceneMatch]], design: GiftDesign) -> dict[str, ComponentBrief]:
-    """Every almost/no as a brief; the same component needed in several scenes becomes one brief (by name, or by the
-    kit component it would extend), with everything each use needs."""
+    return plan_components(matches, design)[0]
+
+
+def plan_components(matches: list[tuple[int, SceneMatch]], design: GiftDesign
+                    ) -> tuple[dict[str, ComponentBrief], dict[tuple[int, str], str]]:
+    """Every almost/no as a brief; the same component needed in several scenes becomes one brief (by name, by the
+    kit component it would extend, or by a near-identical description), with everything each use needs.
+    Also returns which brief each (scene, element) ends up as, for the script step."""
     out: dict[str, ComponentBrief] = {}
     base_name: dict[str, str] = {}
+    uses: dict[tuple[int, str], str] = {}
     for scene_no, m in matches:
         roles = {eid: role for eid, role, _ in elements(design.scenes[scene_no])}
         for v in m.verdicts:
@@ -208,6 +215,7 @@ def briefs_from(matches: list[tuple[int, SceneMatch]], design: GiftDesign) -> di
             name = base_name.get(v.component or "", b.name) if v.verdict == "almost" else b.name
             if v.verdict == "almost" and v.component:
                 base_name.setdefault(v.component, name)
+            uses[(scene_no, v.element)] = name
             kind = KIND[roles[v.element]]
             if name not in out:
                 out[name] = ComponentBrief(id=name, kind=kind, what=b.what, params=dict(b.params),
@@ -218,7 +226,8 @@ def briefs_from(matches: list[tuple[int, SceneMatch]], design: GiftDesign) -> di
                     out[name].what += f" (extends {v.component}: {v.missing})"
                 continue
             _merge(out[name], b.params, b.animations, b.anchors, [scene_no])
-    return _merge_near_duplicates(out)
+    kept, alias = _merge_near_duplicates(out)
+    return kept, {k: alias.get(n, n) for k, n in uses.items()}
 
 
 def _merge(into: ComponentBrief, params: dict, animations: list, anchors: dict, used_in: list[int]) -> None:
@@ -235,11 +244,12 @@ def _words(b: ComponentBrief) -> set[str]:
     return {w for w in re.findall(r"[a-z]+", f"{b.id.replace('_', ' ')} {b.what}".lower()) if w not in GENERIC and len(w) > 2}
 
 
-def _merge_near_duplicates(briefs: dict[str, ComponentBrief]) -> dict[str, ComponentBrief]:
+def _merge_near_duplicates(briefs: dict[str, ComponentBrief]) -> tuple[dict[str, ComponentBrief], dict[str, str]]:
     """Models don't reliably reuse a name across scenes ("star_particle_3" and "glowing_star_particle", described
     word for word the same). Code merges briefs of the same kind, extending the same base, whose words mostly
     overlap: the first one keeps its name and takes the others' parameters, animations and scenes."""
     kept: dict[str, ComponentBrief] = {}
+    alias: dict[str, str] = {}               # merged name -> the name it was merged into
     for name, b in briefs.items():
         twin = next((k for k in kept.values() if k.kind == b.kind and k.base == b.base
                      and (lambda a, c: len(a & c) / max(1, len(a | c)))(_words(k), _words(b)) >= SIMILAR), None)
@@ -247,7 +257,8 @@ def _merge_near_duplicates(briefs: dict[str, ComponentBrief]) -> dict[str, Compo
             kept[name] = b
         else:
             _merge(twin, b.params, b.animations, b.anchors, b.used_in)
-    return kept
+            alias[name] = twin.id
+    return kept, alias
 
 
 # ---- the step -----------------------------------------------------------------------------------------------------
@@ -306,10 +317,13 @@ async def step(ctx: StepContext) -> None:
             m = await match_scene(ctx, i, scene, design.theme.style, names, planned)
         except StepFailed as e:
             raise BuildFailed(f"match: scene {i} still breaks rules after repairs ({e})") from None
-        ctx.state.scenes[i].matches = [v.model_dump() for v in m.verdicts]
         matches.append((i, m))
         planned.update({v.brief.name: v.brief.what for v in m.verdicts if v.brief and v.brief.name not in planned})
-    ctx.state.components = {name: ComponentState(brief=b) for name, b in briefs_from(matches, design).items()}
+    briefs, uses = plan_components(matches, design)
+    for i, m in matches:   # each verdict remembers which component it will be built as (for the script step)
+        ctx.state.scenes[i].matches = [{**v.model_dump(), **({"build": uses[(i, v.element)]} if (i, v.element) in uses else {})}
+                                       for v in m.verdicts]
+    ctx.state.components = {name: ComponentState(brief=b) for name, b in briefs.items()}
 
 
 async def build_components(ctx: StepContext) -> None:

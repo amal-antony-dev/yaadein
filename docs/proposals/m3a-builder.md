@@ -146,6 +146,18 @@ the 4 fictional briefs and compare. Real senders still need paid tiers.
 6. Sender preview, approve, publish as a queued job.
 7. Evals on the 4 briefs, then a write-up of the results.
 
+## 6b. Later: fine-tuning the Author (agreed 2026-11-29)
+The Author's step decides the final quality most. Plan, in this order:
+1. **M3b Author with a strong model and a render loop:** build, render headless, screenshot, a vision model judges,
+   best of several attempts. This is what lifts visual quality; fine-tuning on code alone mostly teaches the
+   contract, not the look.
+2. **From M3b's first day, record every attempt training-ready:** the component brief (no personal content by
+   design), the code, its screenshots, its scores, pass/fail and why. Failed attempts are kept too.
+3. **Fine-tune when there are ~300+ verified components and a measured reason** (contract breaks on first try,
+   cost or latency per gift, kit house style). Distil from an open-weight teacher (licence-safe), filtered by our
+   verifier. LoRA on a ~7–14B coder (up to ~32B) fits the Kaggle TPU (128 GB, JAX or PyTorch/XLA). Serving it
+   needs its own GPU hosting, to compare against a paid API.
+
 ## 7. Decisions for you
 1. **Per-scene steps** (above) rather than one big Director call. *Recommended.*
 2. **Missing components pause the build** with component briefs, and we build them by hand until the Author
