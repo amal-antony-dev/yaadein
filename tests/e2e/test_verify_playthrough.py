@@ -1,0 +1,41 @@
+"""The verifier's play-through in a real headless browser: the hand-built gift plays clean on a phone and a laptop;
+the same gift with its first camera move pointed away from the packet is caught. Needs the player's npm packages."""
+
+import asyncio
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from test_player_playthrough import GIFT, PLAYER
+from yaadein.builder.verifier import playthrough as PT
+from yaadein.builder.verifier.playthrough import play
+
+pytestmark = pytest.mark.skipif(not (PLAYER / "node_modules").exists(), reason="player npm packages not installed")
+
+
+@pytest.fixture(scope="module")
+def dist():
+    subprocess.run(["npm", "run", "build"], cwd=PLAYER, check=True, capture_output=True)
+    return PLAYER / "dist"
+
+
+def test_the_hand_built_gift_plays_clean(dist, tmp_path):
+    r = asyncio.run(play(GIFT, dist, tmp_path / "screens"))
+    assert r.findings == [], r.findings
+    assert len(r.screenshots) == 2 * (len(json.loads((GIFT / "scene.json").read_text())["scenes"]) + 1)
+    assert r.framing["phone/train/snack"]["seen"] >= 6
+
+
+def test_a_camera_pointed_away_is_caught(dist, tmp_path):
+    gift = tmp_path / "gift"
+    shutil.copytree(GIFT, gift)
+    script = json.loads((gift / "scene.json").read_text())
+    script["scenes"] = script["scenes"][:1]
+    cam = next(c for c in script["scenes"][0]["timeline"] if c["do"] == "camera")
+    cam["from"], cam["to"] = "seat_left.view", "aisle"     # ends looking down the aisle, away from the table
+    (gift / "scene.json").write_text(json.dumps(script))
+    r = asyncio.run(play(gift, dist, tmp_path / "screens", ("laptop",)))
+    rules = {f.rule for f in r.findings if f.path == "train"}
+    assert "out_of_frame" in rules and rules & PT.BLOCKING, r.findings   # and its hint can't be reached

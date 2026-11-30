@@ -24,7 +24,7 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
   const base = { look, style, quality };
   const anchors = useMemo(() => new AnchorRegistry(), [scene.id]);
   const state = useSceneState(store);
-  const { camera, size } = useThree();
+  const { camera, size, scene: world } = useThree();
   const env = registry[scene.environment.use];
   const [ready, setReady] = useState(false);
 
@@ -62,7 +62,48 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
       const v = at.clone().add(new THREE.Vector3(...(p!.offset ?? [0, 0, 0]))).add(new THREE.Vector3(0, 0.06, 0)).project(camera);
       return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
     };
-  }, [ready, camera, size, scene, anchors]);
+    // how a prop is framed right now (the builder's verifier): of 9 points on its bounding box (centre and corners
+    // pulled 15% inwards), how many are on screen, and how many are on screen AND not hidden behind something else;
+    // and how tall it looks, as a share of the screen height
+    hook.propView = (id: string) => {
+      const group = world.getObjectByName(`prop:${id}`);
+      if (!group) return null;
+      const box = new THREE.Box3();
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && !o.name.startsWith("hit:") && o.visible) box.expandByObject(o);
+      });
+      if (box.isEmpty()) return null;
+      const centre = box.getCenter(new THREE.Vector3()), half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5 * 0.85);
+      const points = [centre.clone()];
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1])
+        points.push(centre.clone().add(new THREE.Vector3(sx * half.x, sy * half.y, sz * half.z)));
+      const ray = new THREE.Raycaster(), eye = camera.getWorldPosition(new THREE.Vector3());
+      ray.camera = camera;   // sprites need it
+      const inside = (o: THREE.Object3D) => { for (let x: THREE.Object3D | null = o; x; x = x.parent) if (x === group) return true; return false; };
+      const solid = (o: THREE.Object3D) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || o.name.startsWith("hit:") || !o.visible) return false;
+        const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
+        return !mat || (mat.visible !== false && !(mat.transparent && mat.opacity < 0.5));
+      };
+      let onScreen = 0, seen = 0, top = Infinity, bottom = -Infinity;
+      for (const p of points) {
+        const v = p.clone().project(camera);
+        const visible = v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1;
+        top = Math.min(top, v.y); bottom = Math.max(bottom, v.y);
+        if (!visible) continue;
+        onScreen++;
+        const dir = p.clone().sub(eye), dist = dir.length();
+        ray.set(eye, dir.normalize()); ray.far = dist;
+        const hit = ray.intersectObjects(world.children, true).find((h) => solid(h.object));
+        if (!hit || inside(hit.object) || hit.distance > dist - 0.05) seen++;
+      }
+      const c = centre.clone().project(camera);
+      return { x: ((c.x + 1) / 2) * size.width, y: ((1 - c.y) / 2) * size.height, points: points.length, onScreen, seen,
+               height: Math.max(0, bottom - top) / 2 };
+    };
+  }, [ready, camera, size, scene, anchors, world]);
 
   return (
     <AnchorContext.Provider value={anchors}>
@@ -75,7 +116,7 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
       {ready && (scene.props ?? []).map((p) => {
         const at = anchors.get(p.at)!.clone().add(new THREE.Vector3(...(p.offset ?? [0, 0, 0])));
         return (
-          <group key={p.id} position={at}>
+          <group key={p.id} name={`prop:${p.id}`} position={at}>
             <Interactive id={p.id} bus={bus} hint={state.hints[p.id]}>
               <Suspense fallback={null}>
                 {registry[p.use].component
@@ -109,13 +150,23 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
           : <PlaceholderGlow key={key} at={at} color={look.accent} onDone={() => bus.emit("effect_done")} />;
       })}
       {ready && state.texts.filter((t) => !SCREEN.test(t.on)).map((t) => (
-        <Html key={t.id} center position={anchors.get(t.on)}>
-          <p className={`text text-${kitName(t.style)}`} data-testid={`text-${t.id}`}>{manifest.editables[t.id]?.value}</p>
+        <Html key={t.id} center position={anchors.get(t.on)} calculatePosition={onScreen}>
+          <p className={`text anchored text-${kitName(t.style)}`} data-testid={`text-${t.id}`}>{manifest.editables[t.id]?.value}</p>
         </Html>
       ))}
       {ready && <CameraDirector move={state.camera} anchors={anchors} bus={bus} />}
     </AnchorContext.Provider>
   );
+}
+
+/** Where a text pinned to an anchor goes: at the anchor, but kept inside the screen (an anchor near the edge of a
+ *  narrow phone would push a centred text off it). Pinned texts are at most ANCHORED_HALF*2 wide (styles.css). */
+const ANCHORED_HALF = 176, EDGE = 12;
+function onScreen(el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) {
+  const v = new THREE.Vector3().setFromMatrixPosition(el.matrixWorld).project(camera);
+  const half = Math.min(ANCHORED_HALF, size.width * 0.42) + EDGE;
+  const x = (v.x * 0.5 + 0.5) * size.width, y = (-v.y * 0.5 + 0.5) * size.height;
+  return [THREE.MathUtils.clamp(x, half, size.width - half), THREE.MathUtils.clamp(y, 48, size.height - 48)];
 }
 
 /** ?debug: show every registered anchor's name where it is. */

@@ -270,12 +270,18 @@ def prompt(index: int, design_scene: SceneDesign, needs: dict, lines: dict[str, 
     return P.render("script_system", example=_example()), user
 
 
-async def script_scene(ctx: StepContext, index: int, design: GiftDesign, needs: dict, title: str) -> Scene:
+async def script_scene(ctx: StepContext, index: int, design: GiftDesign, needs: dict, title: str,
+                       feedback: tuple[Scene, list[Issue]] | None = None, key: str | None = None) -> Scene:
+    """feedback: a previous version of this scene and what playing it found (the verify step), to fix."""
     ds = design.scenes[index]
     lines = line_ids(index, ds)
     theme = theme_of(design)
     last = index == len(design.scenes) - 1
     system, user = prompt(index, ds, needs, lines, theme, last)
+    if feedback:
+        before, found = feedback
+        user += "\n\n" + P.render("script_feedback", before=json.dumps(from_scene(before), ensure_ascii=False),
+                                   found="\n".join(f"- {i.message}" for i in found))
 
     def check(out: SceneOut) -> list[Issue]:
         try:
@@ -284,7 +290,8 @@ async def script_scene(ctx: StepContext, index: int, design: GiftDesign, needs: 
             return director.schema_issues(e, "scene")
         return scene_issues(scene, ds, needs, lines, theme, last)
 
-    out = await director.ask(ctx, "script", f"scene{index}", system, user, SceneOut, check, MAX_TOKENS, temperature=0.4)
+    out = await director.ask(ctx, "script", key or f"scene{index}", system, user, SceneOut, check, MAX_TOKENS,
+                             temperature=0.4)
     return to_scene(out, f"scene{index + 1}", title, ds.signature)
 
 

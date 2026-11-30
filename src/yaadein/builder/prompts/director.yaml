@@ -99,11 +99,25 @@ script_system: |
     play its reaction, show its lines and allow continuing.
   - Show every text id you are given, once, in a sensible place and moment (the design says where and when).
   - Only anchors on the environment's card, only animations on a prop's card.
+  - FRAMING (a play-through measures it): when the camera settles, the prop the recipient touches must be clearly
+    in view, not hidden behind anything and not tiny. End the camera move on that prop: "to" the anchor it sits on,
+    or the spot that anchor belongs to ("seat_left" for "seat_left.table": the environment's own framed view of that
+    spot); for an orbit, "around" it. Texts placed on anchors must be in view too; when unsure,
+    use screen.top / screen.center / screen.bottom.
 
   A WORKED EXAMPLE (another gift's first scene, in this format):
   $example
 
   Reply with JSON only, matching the schema.
+
+script_feedback: |
+  YOUR PREVIOUS VERSION OF THIS SCENE:
+  $before
+
+  Playing it in a browser (a phone and a laptop) found:
+  $found
+
+  Write the scene again and fix exactly these; keep what worked.
 
 script_user: |
   Write scene $n.

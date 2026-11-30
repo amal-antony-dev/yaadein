@@ -1,0 +1,111 @@
+"""Step 5, Verify (DESIGN.md §4.3): the assembled gift is played headless like a recipient would, on a phone and a
+laptop (verifier/playthrough.py), and what it finds is fixed where it can be.
+
+- A scene with findings (the prop to touch is off screen, hidden or tiny when the camera settles; a text off the
+  screen; a hint that can't be reached ...) goes back to the Director with its previous version and the findings,
+  and is played again: at most MAX_ROUNDS rounds. A rewrite that breaks the script's own rules keeps the old one.
+- Then: any BLOCKING finding left (the gift errors, gets stuck, a touch does nothing, a text is missing, it asks
+  another host for something) fails the build. Warnings (framing, texts that don't fit) stay in the report for us
+  and the sender's preview.
+- The report and the screenshots (storage: builds/<build id>/screens/) are kept on the build.
+"""
+
+import asyncio
+import logging
+import tempfile
+from pathlib import Path
+
+from yaadein.builder import script as S
+from yaadein.builder.design import GiftDesign
+from yaadein.builder.orchestrator import BuildFailed, StepContext, StepFailed
+from yaadein.builder.state import Issue, VerifyReport
+from yaadein.builder.verifier import playthrough
+from yaadein.core import harness, storage
+from yaadein.core.db import pool as db
+from yaadein.core.db.repo import Q
+from yaadein.core.schemas.scene import Scene
+
+log = logging.getLogger(__name__)
+MAX_ROUNDS = 2
+_player: Path | None = None
+_player_lock = asyncio.Lock()
+
+
+async def player() -> Path:
+    """The player build, made once per process (the same build the publisher ships)."""
+    global _player
+    async with _player_lock:
+        if _player is None:
+            from yaadein.deployer.publish import build_player
+            _player, _ = await asyncio.to_thread(build_player)
+    return _player
+
+
+def viewports(target: str) -> tuple[str, ...]:
+    return ("phone", "laptop") if target == "both" else ("laptop",)
+
+
+async def play_build(ctx: StepContext, target: str, editables: dict, out: Path) -> playthrough.PlayReport:
+    script, manifest = S.assemble(ctx.state, target, editables)
+    gift = out / "gift"
+    gift.mkdir(parents=True)
+    (gift / "scene.json").write_text(script.model_dump_json(by_alias=True, exclude_none=True))
+    (gift / "manifest.json").write_text(manifest.model_dump_json())
+    return await playthrough.play(gift, await player(), out / "screens", viewports(target))
+
+
+def by_scene(findings: list[Issue]) -> dict[str, list[Issue]]:
+    out: dict[str, list[Issue]] = {}
+    for f in findings:
+        if f.path.startswith("scene") and f.message not in {x.message for x in out.get(f.path, [])}:
+            out.setdefault(f.path, []).append(f)
+    return out
+
+
+async def rescript(ctx: StepContext, design: GiftDesign, found: dict[str, list[Issue]], round_: int) -> int:
+    """Each flagged scene written again with what the play-through found. Returns how many changed."""
+    changed = 0
+    for i, s in enumerate(ctx.state.scenes):
+        issues = found.get(f"scene{i + 1}")
+        if not issues or s.script is None:
+            continue
+        before = Scene.model_validate(s.script)
+        try:
+            scene = await S.script_scene(ctx, i, design, S.required(s, ctx.state.components), before.title,
+                                         feedback=(before, issues), key=f"scene{i}.verify{round_}")
+        except StepFailed:
+            harness.record("builder", "verify_rescript_failed", rule=issues[0].rule, round=round_)
+            continue                   # the old version stays; its findings stay in the report
+        s.script = scene.model_dump(mode="json", by_alias=True, exclude_none=True)
+        s.issues = issues
+        changed += 1
+        await ctx.save()
+    return changed
+
+
+async def step(ctx: StepContext) -> None:
+    texts = ctx.state.texts
+    if ctx.state.design is None or texts is None or not texts.manifest or "letter" not in texts.manifest["editables"]:
+        raise BuildFailed("verify: the texts aren't written yet")
+    gift = await db.fetchrow(Q.load_gift, ctx.state.gift_id)
+    target = (gift["concepts_machine"] or {}).get("target") or "both"
+    design = GiftDesign.model_validate({**ctx.state.design, "scenes": [s.design for s in ctx.state.scenes]})
+    eds = texts.manifest["editables"]
+
+    with tempfile.TemporaryDirectory(prefix="yaadein-verify-") as tmp:
+        for n in range(MAX_ROUNDS + 1):
+            report = await play_build(ctx, target, eds, Path(tmp) / f"round{n}")
+            harness.record("builder", "verified", rule=report.findings[0].rule if report.findings else "clean",
+                           round=n, findings=len(report.findings), blocking=len(report.blocking))
+            found = by_scene(report.findings)
+            if not found or n == MAX_ROUNDS or not await rescript(ctx, design, found, n + 1):
+                break
+        keys = []
+        for shot in report.screenshots:
+            key = f"builds/{ctx.build_id}/screens/{shot.name}"
+            storage.put(key, shot.read_bytes())
+            keys.append(key)
+
+    ctx.state.report = VerifyReport(ok=not report.blocking, findings=report.findings, screenshots=keys)
+    if report.blocking:
+        raise BuildFailed("verify: " + "; ".join(f.message for f in report.blocking[:3]))

@@ -28,6 +28,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from director_design import EvalContext  # noqa: E402
 from yaadein.builder import letter as L  # noqa: E402
 from yaadein.builder import match as M  # noqa: E402
+from yaadein.builder import verify as V  # noqa: E402
+from yaadein.builder.verifier import playthrough as PT  # noqa: E402
 from yaadein.builder import script as S  # noqa: E402
 from yaadein.builder.design import GiftDesign  # noqa: E402
 from yaadein.builder.orchestrator import BuildFailed, StepFailed  # noqa: E402
@@ -75,12 +77,13 @@ async def main() -> None:
     out = ROOT / "evals" / "results" / f"{datetime.now():%Y%m%d-%H%M}-build-gift"
     (out / "gift").mkdir(parents=True)
     ctx = EvalContext(0, BuildState(gift_id=uuid4(), concept_id=0))
-    notes, scenes, planned = [], [], {}
+    notes, scenes, planned, inputs = [], [], {}, []
     for i, scene in enumerate(design.scenes):
         m = await M.match_scene(ctx, i, scene, design.theme.style, NAMES, planned)
         planned.update({v.brief.name: v.brief.what for v in m.verdicts if v.brief and v.brief.name not in planned})
         needs, ds = with_stand_ins(i, design, m, notes)
         d2 = design.model_copy(update={"scenes": [*design.scenes[:i], ds, *design.scenes[i + 1:]]})
+        inputs.append((d2, needs))
         try:
             s = await S.script_scene(ctx, i, d2, needs, titles[i] if i < len(titles) else "")
             scenes.append(s)
@@ -101,12 +104,41 @@ async def main() -> None:
         editables["letter"] = Editable(value="(the texts step failed) " + design.ending, kind="long-text",
                                        max_chars=900, source="drafted")
         editables["signoff"] = Editable(value="(no sign-off)", max_chars=40, source="drafted")
-    script = Script(format=1, player=S.player_version(), target="both", theme=S.theme_of(design), scenes=scenes,
-                    ending=Ending(text="letter", style="kit:text/letter@1", then="signoff"))
     manifest = Manifest(editables=editables)
+
+    def write() -> Script:
+        script = Script(format=1, player=S.player_version(), target="both", theme=S.theme_of(design), scenes=scenes,
+                        ending=Ending(text="letter", style="kit:text/letter@1", then="signoff"))
+        (out / "gift" / "scene.json").write_text(script.model_dump_json(by_alias=True, exclude_none=True, indent=1))
+        (out / "gift" / "manifest.json").write_text(manifest.model_dump_json(indent=1))
+        return script
+
+    script = write()
     issues = validate(script, manifest, kit.catalogue()) if len(scenes) == len(design.scenes) else []
-    (out / "gift" / "scene.json").write_text(script.model_dump_json(by_alias=True, exclude_none=True, indent=1))
-    (out / "gift" / "manifest.json").write_text(manifest.model_dump_json(indent=1))
+
+    # verify: play it (phone + laptop), rewrite flagged scenes with the findings, play again (the production loop)
+    verify_log, framing = [], {}
+    if len(scenes) == len(design.scenes) and not issues:
+        dist = await V.player()
+        for n in range(V.MAX_ROUNDS + 1):
+            r = await PT.play(out / "gift", dist, out / f"screens-round{n}")
+            framing = r.framing
+            verify_log.append(f"round {n}: " + ("; ".join(f"{f.path} {f.rule}{' (BLOCKING)' if f.rule in PT.BLOCKING else ''}"
+                                                          for f in r.findings) or "clean"))
+            print(verify_log[-1], flush=True)
+            found = V.by_scene(r.findings)
+            if not found or n == V.MAX_ROUNDS:
+                break
+            for i in range(len(scenes)):
+                if f"scene{i + 1}" not in found:
+                    continue
+                d2, needs = inputs[i]
+                try:
+                    scenes[i] = await S.script_scene(ctx, i, d2, needs, scenes[i].title, key=f"scene{i}.verify{n + 1}",
+                                                     feedback=(scenes[i], found[f"scene{i + 1}"]))
+                except StepFailed as e:
+                    verify_log.append(f"  scene{i + 1}: rewrite failed, kept ({e})")
+            write()
     with (out / "steps.jsonl").open("w") as f:
         for a in ctx.attempts:
             f.write(json.dumps(a, ensure_ascii=False) + "\n")
@@ -115,6 +147,9 @@ async def main() -> None:
               f"model calls: {len(ctx.attempts)}; repairs: {sum(a['attempt'] > 1 for a in ctx.attempts)}; "
               f"tokens: {sum(a['tokens'] or 0 for a in ctx.attempts)}", "", "## Stand-ins and failures", *[f"- {n}" for n in notes],
               "", "## Validator issues", *[f"- {i}" for i in issues], "",
+              "## Verify (play-through, rewrite flagged scenes)", *[f"- {v}" for v in verify_log],
+              *[f"  - {k}: {v['onScreen']}/9 on screen, {v['seen']}/9 seen, {v['height']:.0%} tall" if v else f"  - {k}: not drawn"
+                for k, v in framing.items()], "",
               "## The letter", "", editables["letter"].value, "", editables["signoff"].value, "",
               "## Texts attempts", *[f"- {a['key']} #{a['attempt']}: issues {a['rules'] or 'none'}"
                                      + (f"; findings {a['output']}" if a["key"].startswith("check") else "")
