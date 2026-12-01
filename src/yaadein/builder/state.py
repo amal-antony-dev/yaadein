@@ -2,7 +2,7 @@
 
 Shared fields plus a sub-state per agent role: one SceneState per scene (the Director), one ComponentState per
 component to build (Authors in M3b; us, by hand, in M3a). Agents never get this object: the orchestrator builds each
-agent's input from it and writes back only what code has checked (DESIGN.md §4.3, docs/proposals/m3a-builder.md).
+agent's input from it and writes back only what code has checked (DESIGN.md §4.3.2).
 
 The design and match payloads are plain dicts until the Director's step defines them (slice 2).
 """

@@ -61,7 +61,9 @@ def build(out: Path, gift_kit: Path | None = None, typecheck: bool = False) -> P
             env["GIFT_KIT"] = str(gift_kit)
         _run(["node", "scripts/gen-registry.mjs"], src, env, 60)
         if typecheck:
-            _run(["npx", "tsc", "--noEmit", "-p", "."], src, env, 180)
+            # unused names are style, not errors: they must not cost an Author attempt
+            _run(["npx", "tsc", "--noEmit", "-p", ".", "--noUnusedLocals", "false", "--noUnusedParameters", "false"],
+                 src, env, 180)
         if out.exists():
             shutil.rmtree(out)
         _run(["npx", "vite", "build", "--outDir", str(out), "--emptyOutDir"], src, env, 180)

@@ -52,6 +52,13 @@ base: |
   Its index.tsx:
   $base_code
 
+improve: |
+  Your component PASSED, but a reviewer looking at its render (score $score/5) noted:
+  $problems
+
+  Improve exactly these, without breaking what works (it must still pass every check). Reply with the complete
+  component again.
+
 feedback: |
   YOUR PREVIOUS ATTEMPT failed. Its code:
   $code
@@ -67,6 +74,9 @@ judge_system: |
     recognise or clearly wrong in an important way; 1 = not it at all, or nothing visible.
   - "problems": concrete, fixable notes for its author (shape, proportions, colours, what's missing, whether the
     animation or effect shows), most important first. Empty if none.
+  Anything that looks broken or unexplained (a blank panel, a floating or detached piece, parts poking through
+  each other, something the brief doesn't ask for that dominates the picture) is a problem, and keeps the score
+  at 3 or below. Something the brief asks for that isn't visible (a glow, petals, a flame) is a problem.
   Judge the look, not the code. Low-poly simplicity is intended, not a flaw.
   Reply with JSON only.
 

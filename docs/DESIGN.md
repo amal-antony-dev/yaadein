@@ -74,6 +74,10 @@ us. The language plumbing stays (a language field, texts per language), but isn'
 | Concept generator, refiner | Groq `openai/gpt-oss-120b` | strongest free option for English; 30/min, 8K tokens/min, 200K tokens/day |
 | Faithfulness judge | Groq `openai/gpt-oss-20b` | a different model from the generator (no self-grading); own limits |
 | Concept planner | Groq `qwen/qwen3.8-27b` | own limits |
+| Director (builder) | Gemini `gemini-3.6-flash`, fallback `gemini-3.1-flash-lite` | ~10K-token calls don't fit Groq's 8K/min. 3.6 flash was often overloaded in Nov–Dec 2026; evals ran on the flash-lite models |
+| Matcher, letter reviewer | Groq `openai/gpt-oss-120b` | 20b was too inconsistent for matching |
+| Author | by availability: Groq `gpt-oss-120b`, `qwen3.8-27b`, then Gemini `3.5-flash-lite`, `3.1-flash-lite` | a busy model is skipped, not waited for |
+| Component judge (vision) | Gemini `3.5-flash-lite`, `3.1-flash-lite`, `3.7-flash` | Groq offers no vision model on our account |
 
 Each role uses a different model so each gets its own free-tier budget (about 15–20 concept rounds a day).
 Switching to paid models is a settings change. **Free tiers aren't for real senders:** several train on prompts and
@@ -175,9 +179,10 @@ State machine: `target → vibe → generating → presenting ⟲ → refining �
 - **Accepted:** the version is frozen, the stage becomes `building`, and a `build` job is queued in the same
   transaction.
 
-### 4.3 Builder (planned, M3): creativity first, then components
+### 4.3 Builder (built: M3a and the first M3b, 2026-12-02): creativity first, then components
 The builder is a separate worker, scaled on its own. It turns an accepted concept into a gift package. *Design
-locked 2026-11-25; the state flow, checkpointing and failure handling are still to be designed.*
+locked 2026-11-25; the state flow, checkpointing and failure handling were agreed in the M3a proposal and are
+described as built in §4.3.2. Matching still shows the whole kit (Qdrant comes with M4).*
 
 **Inputs** (the job carries only `gift_id` and `concept_id`): the accepted concept, the target and vibe, the brief
 (answers word for word, facts, what to leave out), photos and captions (later; the first version is photo-free),
@@ -272,17 +277,58 @@ call is a harness signal.
 **Phases**
 | Phase | Adds |
 |---|---|
-| M3a | Director (with tools), orchestrator, code verifier, safety check, a simple matcher and editor. Elements with no fit are flagged for us to build by hand |
-| M3b | Author (with tools), component tests in the sandbox, the Editor as its own role, the verifier's inspector |
+| M3a | **built**: Director, orchestrator, code verifier (headless play-through), letter reviewer (safety + faithfulness), a simple matcher, package, preview, publish job. No Editor role yet: repairs feed the validator's issues straight back |
+| M3b | **first version built**: Author (props and effects) with component tests in an isolated player build, a test studio and a vision judge; attempts recorded as training data. Still to come: environments by the Author, the Editor as its own role, the verifier's inspector |
 | M4 | matcher with Qdrant and reranker, curator, asset sourcer, the visual fit check |
 | later | the orchestrator as an LLM supervisor, if the signals show fixed rules making bad calls |
 
-### 4.4 Verifier (planned)
+#### 4.3.2 As built (M3a + first M3b)
+**One build state, one runner.** A build is a row in `builds` with one `BuildState` (shared fields plus a sub-state
+per role: scenes for the Director, components for the Authors, texts, the verify report, the package), saved after
+every change and validated before every save; `apply()` changes a copy and swaps it in only if valid. Each model
+attempt is a row in `build_steps`. A worker claims the build (`locked_by`, `locked_until`); a heartbeat renews the
+claim and the job's lease every minute, so a dead worker's build is free again within 3 minutes and resumes at its
+first unfinished step; every save checks the claim. Agents get views of the state, never the state.
+
+**Steps** (`builder/steps`, run in order by `orchestrator._run`):
+| Step | Who | What, and how code checks it |
+|---|---|---|
+| design | Director | the concept made concrete, kit hidden (`design.py`): scenes, elements, camera, the one interaction, lines word for word, theme, what the letter should carry |
+| match | Matcher | per element: fits / part of the setting / almost / no, with component briefs (no personal content), merged across scenes (`match.py`) |
+| build_components | Authors | missing props and effects built in parallel (`author.py`, below); what still can't be built is **left out if it isn't essential** (simplify), and the setting or the touched object waits for us (the build pauses) |
+| script | Director | each scene's scene description, one scene at a time, checked by the validator and against the design (`script.py`) |
+| texts | Director + reviewer | the letter and sign-off; code checks the form, a reviewer model checks faithfulness, things to leave out and safety, quoting the draft; up to 2 revisions, then the build fails rather than ship an unfaithful letter (`letter.py`) |
+| verify | code | the gift played headless on a 360 px phone and a laptop: every tap and hold, texts on screen and within limits, the touched object framed (on screen, not hidden, not tiny), no errors, nothing loaded from elsewhere; flagged scenes go back to the Director (2 rounds); blocking findings fail the build (`verify.py`, `verifier/playthrough.py`) |
+| package | code | `builds/<id>/package/`: scene, manifest, report, the verified player build, the gift's own components |
+| preview → publish | sender, then the deploy worker | the sender previews at `/gifts/<id>/preview/`, approves with a title and lock (answers hashed at once; the edit link shown once, never stored); a `publish` job ships exactly the verified package (`deployer/service.py`, `deployer/worker.py`) |
+
+**Failing well, in order:** repair (the exact issues back to the model, at most 2 per piece) → another model (the
+next in its list) → simplify (leave out what isn't essential) → wait for us (an essential component) → fail with a
+clear reason. Budgets cap calls, tokens and minutes per build.
+
+**The Author** (`author.py`): from a component brief (plus the base component's code for "almost"), a model writes
+`index.tsx` and its metadata (params, footprint, animations) against the kit contract, with a kit component of
+the same kind as a worked example. Code checks it (allowed imports only, nothing loaded from anywhere, no
+forbidden APIs, the brief's params and animations); it is compiled into an **isolated player build** (about a
+second) and rendered in the **test studio** (`kit:env/studio`, a draft no gift can use): drawn, sized to its
+footprint, its animation or effect visibly changing the picture, no errors; a **vision model** then judges the
+screenshots against the brief. Failures go back with exactly what went wrong; a pass with the judge's notes gets
+the remaining attempts to improve; the best-scoring pass becomes `gift:<kind>/<name>@draftN`, the build's own
+component (3 attempts). **Every attempt is recorded in `author_attempts`**: brief, code, checks, screenshots,
+verdict, pass/fail and why, failures included: the training data for a fine-tuned Author later (§9). Environments
+are still built by us.
+
+**A gift's own components** are seen by every step of its build (the kit catalogue includes them), bundled into
+its player build, packaged with it and published with it; promoting them into the shared kit is the curator's job
+(M4).
+
+### 4.4 Verifier (built in part: the play-through, M3a)
 | Check | How |
 |---|---|
-| Loads, plays in order | headless run through every scene and interaction; no console errors |
-| Texts fit | every editable rendered, not cut off on a 360px-wide phone |
-| Faithfulness | every text traces to the brief or concept; no personal strings in code or kit |
+| Loads, plays in order | **built**: headless run through every scene and interaction; no console errors |
+| Texts fit | **built**: every editable rendered on screen and within its line limit on a 360px-wide phone |
+| Framing | **built**: when the camera settles, the object to touch is on screen, not hidden, not tiny |
+| Faithfulness | **built for the letter** (the reviewer, §4.3.2); on-screen lines are copied from the concept by code. No personal strings in code or kit |
 | Storyboard match | screenshots vs. the concept's scenes (vision model, advisory) |
 | Phone performance | fps and load size on a mid-range phone profile (CPU/GPU throttling, 4G) |
 | Variety | similarity with recent gifts; flagged above a threshold |
@@ -397,10 +443,17 @@ golden gifts.
 | **Concepts** | target, vibe, plan strategy, feasibility checks, judge, refinement, accept → build job | **built** (own-idea input, cross-gift variety planned) |
 | **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | next |
 | **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | **built**, except the phone probe run (laptop: 57–60 fps everywhere; `docs/research/probes.md`) |
-| **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | after M0 |
+| **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | **built** (M3a; M3b's first version: Author for props and effects). Results: `docs/reports/2026-12-02-builder.md` |
 | **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | after M3 |
 | **M5** | Variety measures, styles, polish; photos in gifts; languages (when models allow) | later |
 | **M6** | Private beta (paid models): real senders, operator review of every gift | later |
+
+**Later: fine-tuning the Author (agreed 2026-11-29).** The Author's step decides the final quality most. In order:
+(1) the Author with a strong model and the render loop (built, M3b); (2) every attempt recorded training-ready from
+its first day (built: `author_attempts`); (3) fine-tune when there are ~300+ verified components and a measured
+reason (contract breaks on the first try, cost or latency per gift, kit house style): distil from an open-weight
+teacher (licence-safe), filtered by our verifier; LoRA on a ~7–14B coder (up to ~32B) fits the Kaggle TPU (128 GB);
+serving it needs its own GPU hosting, compared against a paid API.
 
 ---
 

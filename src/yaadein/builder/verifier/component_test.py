@@ -117,7 +117,7 @@ async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animat
             else:
                 centre = (VIEWPORT["width"] / 2, VIEWPORT["height"] / 2)
             report.before = out / "before.png"
-            await page.screenshot(path=str(report.before))
+            await _shot(page, report.before)
 
             if kind == "prop":
                 try:
@@ -130,7 +130,7 @@ async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animat
             else:
                 await asyncio.sleep(1.8)          # mid-effect: the effect runs for 3 seconds
             report.after = out / "after.png"
-            await page.screenshot(path=str(report.after))
+            await _shot(page, report.after)
             if animated or kind == "fx":
                 change = _change(report.before, report.after, centre)
                 if change < MIN_CHANGE:
@@ -145,6 +145,16 @@ async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animat
     for e in list(dict.fromkeys(e for e in errors if not any(s in e for s in IGNORED_CONSOLE)))[:3]:
         add(Issue(path=name, rule="runtime_error", message=f"error in the browser: {e[:300]}"))
     return report
+
+
+HIDE_UI = ".hint, .continue, .mute, .credits-toggle { visibility: hidden !important; }"
+
+
+async def _shot(page, path: Path) -> None:
+    """A screenshot of the 3D view only: the player's buttons hidden (the judge looks at the component)."""
+    style = await page.add_style_tag(content=HIDE_UI)
+    await page.screenshot(path=str(path))
+    await style.evaluate("el => el.remove()")
 
 
 def write_gift(folder: Path, script: dict, manifest: dict) -> Path:

@@ -19,7 +19,9 @@ The user hand-made an interactive 3D website for an important person's birthday,
 - **Hosting:** one platform deployment; each gift is published as files plus a DB record, not a deployment per gift. The **lock is checked on the server.**
 
 ## Next step
-**M0:** the Gift Player, a seed scene kit, and one hand-built gift ("The Chennai Mail Promise", fictional, photo-free) from a hand-written scene description; the recipient API (server-side lock, reveal time, content gating); publishing; an edit link for texts; capability probes on a real phone and laptop. **Design the scene description format with the user first.**
+The builder (M3a + the first M3b Author) is built; see DESIGN.md §4.3.2 and the results in `docs/reports/`.
+**Next: M4, retrieval and the layers around it** (Qdrant matching, curator and promotion, asset sourcer), then
+the Author for environments. Discuss the M4 design with the user first.
 
 ## Working with this user
 - Discuss and get a yes before large builds. They like being asked first.

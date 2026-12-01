@@ -218,3 +218,19 @@ async def test_what_cant_be_built_is_left_out_unless_it_is_essential(ctx, monkey
     assert ctx.state.components["paper_lantern"].status == "by_hand"          # the touched object still waits
     with pytest.raises(O.Pause, match="paper_lantern"):
         await A.build_components(ctx)
+
+
+async def test_a_pass_with_notes_is_improved_and_the_best_version_wins(ctx, monkeypatch):
+    fake_render(monkeypatch, [[], [], []])
+    rough = {"looks_like_brief": True, "score": 3, "problems": ["the candle doesn't glow"]}
+    better = {"looks_like_brief": True, "score": 4, "problems": ["the handle is thin"]}
+    worse = {"looks_like_brief": True, "score": 3, "problems": ["now it is too tall"]}
+    fake = FakeModel([reply(), rough, reply(), better, reply(), worse])
+    monkeypatch.setattr(llm_client, "complete_json", fake)
+    await A.build_one(ctx, "paper_lantern")
+    c = ctx.state.components["paper_lantern"]
+    assert c.status == "done" and c.ref.endswith("@draft2") and c.attempts == 3
+    assert "the candle doesn't glow" in fake.calls[2]["messages"][-1]["content"]   # the notes went back to improve
+    own = player_build.components_dir(ctx.build_id) / "prop" / "paper_lantern"
+    assert [p.name for p in own.iterdir()] == ["draft2"]                          # only the winner is kept
+    assert c.findings[0].rule == "judge_note"

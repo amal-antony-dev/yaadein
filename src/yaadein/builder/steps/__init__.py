@@ -1,4 +1,4 @@
-"""The build's steps, one module per step as each slice of M3a lands (docs/proposals/m3a-builder.md §6).
+"""The build's steps, one module per step as each slice of M3a lands (DESIGN.md §4.3.2).
 A step not built yet stops the build with a clear reason instead of pretending."""
 
 from yaadein.builder.orchestrator import BuildFailed, StepContext, StepHandler

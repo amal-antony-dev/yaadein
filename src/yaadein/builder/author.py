@@ -293,10 +293,10 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
         await ctx.spend(Made(output=None, model=model, tokens=tokens, seconds=time.monotonic() - t0))
         harness.record("builder", "author_attempt", rule=issues[0].rule if issues else "passed", model=model,
                        attempt=n, component_kind=kind, judged=verdict is not None)
-        if passed:                      # into the build's own components
-            dest = player_build.components_dir(ctx.build_id) / kind / name
+        if passed:                      # a candidate in the build's own components (build_one keeps the best)
+            dest = player_build.components_dir(ctx.build_id) / kind / name / version
             shutil.rmtree(dest, ignore_errors=True)
-            shutil.copytree(work / "kit" / kind / name, dest)
+            shutil.copytree(work / "kit" / kind / name / version, dest)
         return {"passed": passed, "out": out, "issues": issues, "verdict": verdict, "ref": f"gift:{kind}/{name}@{version}"}
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -330,37 +330,64 @@ async def _record(build_id, name, kind, n, brief, model, out, issues, keys, verd
 
 # ---- one component, then the step ------------------------------------------------------------------------------------
 
+def _score(result: dict) -> int:
+    v = result.get("verdict")
+    return v.score if v is not None else 3       # unjudged: passed the code checks only
+
+
+def _clean(result: dict) -> bool:
+    v = result.get("verdict")
+    return v is None or v.score >= 5 or not v.problems
+
+
 async def build_one(ctx: StepContext, name: str) -> None:
+    """Up to MAX_ATTEMPTS attempts, best of them: a failure goes back with exactly what went wrong; a pass with the
+    reviewer's notes goes back to improve them; a clean pass stops early. The best-scoring pass wins."""
     c: ComponentState = ctx.state.components[name]
     brief = c.brief
     system, user = prompt(brief, brief.kind, brief.style or "low_poly")
     messages = [{"role": "user", "content": user}]
-    result = None
+    passes: list[dict] = []
+    last: dict = {}
+    tried = 0
     for n in range(c.attempts + 1, c.attempts + 1 + MAX_ATTEMPTS):
         try:
-            result = await attempt(ctx, name, brief, n, messages, system)
-        except llm.LLMError as e:          # no Author model answered at all: leave it for a later run
+            last = await attempt(ctx, name, brief, n, messages, system)
+        except llm.LLMError as e:          # no Author model answered at all: leave it for us
             log.warning("Author for %s: no model available (%s)", name, e)
-            result = {"passed": False, "issues": [Issue(path=name, rule="unavailable", message=str(e)[:300])]}
+            last = {"passed": False, "issues": [Issue(path=name, rule="unavailable", message=str(e)[:300])]}
             break
-        if result["passed"]:
-            break
-        if result.get("out") is not None:
-            messages.append({"role": "user", "content": P.render("feedback", code="(the code above)", problems="\n".join(
-                f"- {i.message}" for i in result["issues"]))})
+        tried += 1
+        if last["passed"]:
+            passes.append(last)
+            if _clean(last):
+                break
+            v = last["verdict"]
+            messages.append({"role": "user", "content": P.render("improve", score=v.score, problems="\n".join(
+                f"- {p}" for p in v.problems[:6]))})
         else:
-            messages.append({"role": "user", "content": P.render("feedback", code="(no valid reply)", problems="\n".join(
-                f"- {i.message}" for i in result["issues"]))})
-    tried = (n - c.attempts) if result else 0
+            code = "(the code above)" if last.get("out") is not None else "(no valid reply)"
+            messages.append({"role": "user", "content": P.render("feedback", code=code, problems="\n".join(
+                f"- {i.message}" for i in last["issues"]))})
+    best = max(passes, key=lambda r: (_score(r), -passes.index(r)), default=None)
+    folder = player_build.components_dir(ctx.build_id) / brief.kind / name
+    if folder.is_dir():                    # keep only the winning version
+        for v in folder.iterdir():
+            if best is None or v.name != best["ref"].rsplit("@", 1)[1]:
+                shutil.rmtree(v, ignore_errors=True)
+    if best is not None:
+        harness.record("builder", "author_built", rule=f"score_{_score(best)}", attempts=tried)
 
     def done(state) -> None:
         comp = state.components[name]
         comp.attempts += tried
-        comp.findings = [] if result and result["passed"] else (result or {}).get("issues", [])[:5]
-        if result and result["passed"]:
-            comp.status, comp.ref = "done", result["ref"]
+        if best is not None:
+            comp.status, comp.ref = "done", best["ref"]
+            v = best.get("verdict")
+            comp.findings = [Issue(path=name, rule="judge_note", message=p) for p in (v.problems[:3] if v else [])]
         else:
             comp.status = "by_hand"
+            comp.findings = last.get("issues", [])[:5]
     await ctx.apply(done)
 
 
