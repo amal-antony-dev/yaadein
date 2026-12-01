@@ -53,7 +53,7 @@ async def test_every_step_runs_in_order_over_one_saved_state(database, accepted)
     assert BuildState.model_validate(row["state"]).design == {"signature": 2}
     events = await _events(database, accepted[0])
     assert [d["step"] for t, d in events if t == "build.progress"] == list(STEPS)
-    assert events[-1] == ("build.ready", {"text": texts.READY})
+    assert events[-1] == ("build.ready", {"text": texts.READY, "preview": f"/gifts/{accepted[0]}/preview/"})
 
 
 async def test_a_crashed_build_resumes_at_the_first_unfinished_step(database, accepted):
@@ -263,18 +263,19 @@ async def test_one_build_per_accepted_concept(database, accepted):
     assert again != first
 
 
-async def test_steps_not_built_yet_stop_with_a_clear_reason(database, accepted):
+async def test_a_step_not_built_yet_stops_the_build_with_a_clear_reason(database, accepted):
+    from yaadein.builder.steps import _not_built
     build_id = await _new_build(database, accepted)
 
     async def done(ctx):
         pass
-    real = O.default_steps()
-    stubs = [s for s in STEPS if "_not_built" not in real[s].__qualname__]          # the steps built so far
-    unbuilt = next((s for s in STEPS if s not in stubs), None)
-    if unbuilt is None:
-        pytest.skip("every step is built")
-    assert await O.run(build_id, {**real, **{s: done for s in stubs}}) == "failed"
-    assert (await database.fetchrow(Q.get_build, build_id))["reason"] == f"the {unbuilt} step isn't built yet"
+    steps = {s: done for s in STEPS} | {"texts": _not_built("texts")}
+    assert await O.run(build_id, steps) == "failed"
+    assert (await database.fetchrow(Q.get_build, build_id))["reason"] == "the texts step isn't built yet"
+
+
+def test_every_step_is_built():
+    assert not [s for s, h in O.default_steps().items() if "_not_built" in h.__qualname__]
 
 
 async def test_a_stored_concept_that_is_not_valid_fails_the_build_at_once(database, accepted):

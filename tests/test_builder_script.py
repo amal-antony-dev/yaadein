@@ -173,3 +173,13 @@ async def test_a_resumed_step_keeps_scenes_already_scripted(matched, monkeypatch
     monkeypatch.setattr(llm_client, "complete_json", fake)
     await S.step(matched)
     assert matched.state.scenes[0].script == {"id": "scene1", "kept": True} and len(fake.calls) == n - 1
+
+
+def test_a_camera_move_without_a_duration_gets_the_default():
+    out = director_answer()
+    for c in out["timeline"]:
+        if c["do"] == "camera":
+            c.pop("seconds")
+    s = S.to_scene(S.SceneOut.model_validate(out), "scene1", "", True)
+    assert next(c for c in s.timeline if c.do == "camera").seconds == S.CAMERA_SECONDS
+    assert "missing_field" not in rules(out)

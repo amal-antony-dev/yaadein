@@ -265,7 +265,7 @@ async def _run(build_id: int, steps: dict[str, StepHandler], owner: str) -> Stat
     await ctx.save("ready")
     harness.record("builder", "ready", calls=ctx.state.budget.calls, tokens=ctx.state.budget.tokens,
                    seconds=round(ctx.state.budget.seconds))
-    await ctx.event(E.BUILD_READY, {"text": texts.READY})
+    await ctx.event(E.BUILD_READY, {"text": texts.READY, "preview": f"/gifts/{ctx.state.gift_id}/preview/"})
     return "ready"
 
 

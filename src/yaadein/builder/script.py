@@ -35,6 +35,7 @@ log = logging.getLogger(__name__)
 P = director.P
 MAX_TOKENS = 4000
 LETTER_STYLE = "kit:text/letter@1"
+CAMERA_SECONDS = 5          # a camera move the Director gave no duration
 EXAMPLE = ROOT / "library" / "gifts" / "chennai-mail" / "scene.json"   # fictional, hand-written (M0)
 
 
@@ -116,6 +117,8 @@ def to_scene(out: SceneOut, scene_id: str, title: str, signature: bool) -> Scene
             cue["from"] = c.from_anchor
         if c.params:
             cue["params"] = _params(c.use, c.params)
+        if c.do == "camera" and c.seconds is None:   # a formatting gap, not a choice: code fills it, no repair
+            cue["seconds"] = CAMERA_SECONDS
         cues.append(cue)
     return Scene.model_validate({
         "id": scene_id, "title": title, "signature": signature, "environment": use(out.environment),

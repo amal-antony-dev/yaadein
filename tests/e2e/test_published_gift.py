@@ -102,3 +102,26 @@ def test_a_recipient_opens_the_published_gift_and_the_sender_edits_it(api):
         assert "Seat 42, and you." in page.inner_text('[data-testid="text-train.line1"]')
         browser.close()
     assert not [e for e in errors if "WebGL" not in e], errors
+
+
+def test_a_queued_publish_smoke_tests_without_knowing_the_answer(api):
+    """The deploy worker's path: the link was reserved when the sender approved (answers stored hashed only), so
+    the live smoke test checks the content with a server-signed token instead of the answer."""
+    from yaadein.core.config import settings
+    from yaadein.core.db import pool as db
+    from yaadein.deployer import publish as pub
+
+    settings().storage_dir = api
+
+    async def run():
+        await db.open_pool(TEST_DSN)
+        try:
+            async with db.acquire() as conn:
+                code, _ = await pub.register(conn, title="A gift for you",
+                                             lock=pub.Lock("question", ["Chennai Mail"], "Where did we first meet?"))
+            await pub.go_live(code, GIFT, base_url=BASE, lock=None)
+            return code, await db.fetchval("SELECT status FROM published_gifts WHERE code = $1", code)
+        finally:
+            await db.close_pool()
+    code, status = asyncio.run(run())
+    assert status == "live"

@@ -1,0 +1,57 @@
+"""Step 6, Package (DESIGN.md §4.3): the verified gift as a publish-ready folder in storage, the same format a
+hand-built gift has (M0), plus what the sender's preview needs.
+
+    builds/<build id>/package/
+        scene.json, manifest.json   the gift (validated once more)
+        report.json                 the verifier's report (findings, screenshot keys)
+        player/                     the player build the gift was verified with (the preview plays it)
+
+The publisher reads scene.json and manifest.json from here and freezes its own player build into the published gift.
+"""
+
+import asyncio
+import json
+
+from yaadein.builder import verify
+from yaadein.builder.orchestrator import BuildFailed, StepContext
+from yaadein.builder.script import assemble
+from yaadein.builder.validate import validate
+from yaadein.core import kit, storage
+from yaadein.core.db import pool as db
+from yaadein.core.db.repo import Q
+
+
+def prefix(build_id: int) -> str:
+    return f"builds/{build_id}/package"
+
+
+def _store(pre: str, scene: str, manifest: str, report: str) -> None:
+    storage.delete_prefix(pre)                  # a resumed step starts clean
+    storage.put(f"{pre}/scene.json", scene.encode())
+    storage.put(f"{pre}/manifest.json", manifest.encode())
+    storage.put(f"{pre}/report.json", report.encode())
+
+
+def _store_player(pre: str, dist) -> None:
+    storage.put_tree(f"{pre}/player", dist)
+    player = storage.local_path(f"{pre}/player")
+    for p in {*player.rglob("*.map"), *player.glob("probe.html"), *player.glob("assets/probe-*")}:
+        p.unlink(missing_ok=True)
+
+
+async def step(ctx: StepContext) -> None:
+    report = ctx.state.report
+    texts = ctx.state.texts
+    if report is None or not report.ok or texts is None or not texts.manifest:
+        raise BuildFailed("package: the gift hasn't passed verification")
+    gift = await db.fetchrow(Q.load_gift, ctx.state.gift_id)
+    target = (gift["concepts_machine"] or {}).get("target") or "both"
+    script, manifest = assemble(ctx.state, target, texts.manifest["editables"])
+    issues = validate(script, manifest, kit.catalogue())
+    if issues:
+        raise BuildFailed(f"package: the gift doesn't validate: {issues[0].path}: {issues[0].message}")
+    pre = prefix(ctx.build_id)
+    await asyncio.to_thread(_store, pre, script.model_dump_json(by_alias=True, exclude_none=True),
+                            manifest.model_dump_json(), json.dumps(report.model_dump(mode="json")))
+    await asyncio.to_thread(_store_player, pre, await verify.player())
+    ctx.state.package = pre

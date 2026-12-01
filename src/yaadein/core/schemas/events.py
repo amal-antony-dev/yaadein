@@ -24,3 +24,8 @@ BUILD_PROGRESS = "build.progress"             # {step, text}
 BUILD_WAITING = "build.waiting"               # {text}: paused for a component we build by hand
 BUILD_READY = "build.ready"                   # {text}: the preview is ready
 BUILD_FAILED = "build.failed"                 # {message}
+
+# publishing
+GIFT_PUBLISHING = "gift.publishing"           # {text}
+GIFT_PUBLISHED = "gift.published"             # {text, link}: the edit link is never in an event (shown once)
+GIFT_PUBLISH_FAILED = "gift.publish_failed"   # {message}

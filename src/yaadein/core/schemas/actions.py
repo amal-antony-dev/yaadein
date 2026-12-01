@@ -3,6 +3,7 @@
 The state machine of the gift's current stage decides whether an action is allowed right now.
 """
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -104,11 +105,29 @@ class Accept(BaseModel):
     concept_id: int
 
 
+class Publish(BaseModel):
+    """The sender approves the previewed gift: its public title and the lock (a question with accepted answers, or a
+    password), optionally a hint and a time before which it can't be opened."""
+    type: Literal["publish"]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    lock: Literal["question", "password"]
+    question: Short | None = None
+    answers: Annotated[list[Short], Field(min_length=1, max_length=5)]
+    hint: Short | None = None
+    reveal_at: datetime | None = None
+
+
+class NewEditLink(BaseModel):
+    """A new private edit link (the old one stops working): the link is shown only once, so a lost one is replaced."""
+    type: Literal["new_edit_link"]
+
+
 INTAKE_ACTIONS = (Basics, Answer, Skip, Done, Checkpoint, Caption, PhotosDone, Avoid)
 CONCEPT_ACTIONS = (Target, Vibe, Choose, MoreIdeas, Feedback, Revert, Accept)
+PUBLISH_ACTIONS = (Publish, NewEditLink)
 
 Action = Annotated[Basics | Answer | Skip | Done | Checkpoint | Caption | PhotosDone | Avoid
-                   | Target | Vibe | Choose | MoreIdeas | Feedback | Revert | Accept,
+                   | Target | Vibe | Choose | MoreIdeas | Feedback | Revert | Accept | Publish | NewEditLink,
                    Field(discriminator="type")]
 
 

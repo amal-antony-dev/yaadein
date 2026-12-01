@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     storage_dir: Path = ROOT / "var" / "storage"   # local dev storage
     cookie_secure: bool = False                    # True behind HTTPS
     gift_secret: str = ""                          # signs recipients' tokens and media URLs; "" = dev key in var/
+    public_base_url: str = "http://127.0.0.1:8000"   # where gift and edit links point (and the publish smoke test)
+    publish_smoke_test: bool = True                # the publish job opens the live link before telling the sender
     trust_proxy: bool = False                      # True behind our proxy: the client address is X-Forwarded-For
 
 

@@ -160,8 +160,10 @@ def store_files(code: str, source: Path, dist: Path, script: Script, manifest: M
             storage.put(f"{pre}/media/{f.name}", f.read_bytes())
 
 
-def smoke_test(base_url: str, code: str, lock: Lock, manifest: Manifest) -> None:
-    """Opens the LIVE link like a recipient would. Raises PublishFailed on anything wrong."""
+def smoke_test(base_url: str, code: str, lock: Lock | None, manifest: Manifest) -> None:
+    """Opens the LIVE link like a recipient would. Raises PublishFailed on anything wrong.
+    lock=None (a queued publish: the answers are only stored hashed): unlocking with the right answer can't be
+    tried, so the content is checked with a token signed by the server key instead."""
     def req(method: str, path: str, body: dict | None = None, headers: dict | None = None) -> tuple[int, bytes]:
         r = urllib.request.Request(base_url.rstrip("/") + path, method=method,
                                    data=json.dumps(body).encode() if body is not None else None,
@@ -182,15 +184,20 @@ def smoke_test(base_url: str, code: str, lock: Lock, manifest: Manifest) -> None
         raise PublishFailed("smoke test: the player's code doesn't load")
     if req("GET", f"/api/g/{code}/content")[0] != 401:
         raise PublishFailed("smoke test: the content is reachable without unlocking")
-    if req("POST", f"/api/g/{code}/unlock", {"answer": "definitely not the answer"})[0] != 401:
+    if req("POST", f"/api/g/{code}/unlock", {"answer": "definitely not the answer"})[0] not in (401, 403):
         raise PublishFailed("smoke test: a wrong answer wasn't refused")
-    status, body = req("POST", f"/api/g/{code}/unlock", {"answer": lock.answers[0]})
-    if status == 403:
-        return   # not revealed yet: the lock can't be opened until then, which is correct
-    if status != 200:
-        raise PublishFailed(f"smoke test: the right answer didn't unlock ({status})")
-    token = json.loads(body)["token"]
+    if lock is not None:
+        status, body = req("POST", f"/api/g/{code}/unlock", {"answer": lock.answers[0]})
+        if status == 403:
+            return   # not revealed yet: the lock can't be opened until then, which is correct
+        if status != 200:
+            raise PublishFailed(f"smoke test: the right answer didn't unlock ({status})")
+        token = json.loads(body)["token"]
+    else:
+        token, _ = P.new_token(code)
     status, body = req("GET", f"/api/g/{code}/content", headers={"Authorization": f"Bearer {token}"})
+    if status == 403 and lock is None:
+        return   # not revealed yet
     sent = json.loads(body)["manifest"]["editables"] if status == 200 else {}
     if {k: e["value"] for k, e in sent.items()} != {k: e.value for k, e in manifest.editables.items()}:
         raise PublishFailed("smoke test: the unlocked content doesn't match the gift")
@@ -198,36 +205,72 @@ def smoke_test(base_url: str, code: str, lock: Lock, manifest: Manifest) -> None
 
 # ---- the job ------------------------------------------------------------------------------------------------------
 
-async def publish(source: Path, *, title: str, lock: Lock, reveal_at: datetime | None = None, gift_id: UUID | None = None,
-                  base_url: str | None = "http://127.0.0.1:8000") -> Published:
-    """Publishes a gift folder (scene.json, manifest.json, optional media/). base_url=None skips the smoke test."""
+def _check_request(title: str, lock: Lock, reveal_at: datetime | None) -> None:
     lock.check()
     if not title.strip() or len(title) > 80:
         raise PublishFailed("the title must be 1-80 characters")
     if reveal_at is not None and reveal_at.tzinfo is None:
         raise PublishFailed("the reveal time needs a time zone (e.g. 2026-12-24T00:00:00+05:30)")
-    script, manifest = check_gift(source)
-    dist, version = await asyncio.to_thread(build_player)
 
+
+async def register(conn, *, title: str, lock: Lock, reveal_at: datetime | None = None,
+                   gift_id: UUID | None = None) -> tuple[str, str]:
+    """Reserves the link: a 'publishing' record with the lock's answers hashed and the edit key's hash. Returns
+    (code, edit key): the key exists only in this return value (the sender gets it once, never stored)."""
+    _check_request(title, lock, reveal_at)
     code = P.new_code()
     edit_key, edit_key_hash = P.new_edit_key()
     answers = [P.hash_answer(a, lock.kind) for a in lock.answers if P.normalise(a, lock.kind)]
-    public = P.public_json(title.strip(), lock.kind, lock.question, lock.hint, reveal_at)
+    await conn.execute(Q.insert_published, code, gift_id, title.strip(), "", edit_key_hash, lock.kind,
+                       lock.question, lock.hint, answers, reveal_at)
+    return code, edit_key
+
+
+async def go_live(code: str, source: Path, *, base_url: str | None, lock: Lock | None = None) -> str:
+    """Stores a registered gift's files, marks it live and smoke-tests the live link. On any failure its files are
+    removed and the record is left as it was ('publishing'), so it can be tried again. Returns the player version."""
+    g = await db.fetchrow(Q.load_published, code)
+    if g is None:
+        raise PublishFailed(f"{code} isn't registered")
+    if g["status"] == "live":
+        return g["player_version"]          # a retried job after success: nothing to do
+    script, manifest = check_gift(source)
+    dist, version = await asyncio.to_thread(build_player)
+    public = P.public_json(g["title"], g["lock_kind"], g["lock_question"], g["lock_hint"], g["reveal_at"])
     try:
         await asyncio.to_thread(store_files, code, source, dist, script, manifest, public)
-        await db.execute(Q.insert_published, code, gift_id, title.strip(), version, edit_key_hash, lock.kind,
-                         lock.question, lock.hint, answers, reveal_at)
+        await db.execute(Q.set_published_player, code, version)
         await db.execute(Q.mark_published_live, code)
         if base_url:
             await asyncio.to_thread(smoke_test, base_url, code, lock, manifest)
     except BaseException:
-        log.exception("publishing %s failed; rolling back", code)
+        log.exception("publishing %s failed; rolling back its files", code)
         storage.delete_prefix(P.prefix(code))
+        await db.execute(Q.mark_published_publishing, code)
+        raise
+    return version
+
+
+def links(code: str, edit_key: str, base_url: str | None) -> tuple[str, str]:
+    base = (base_url or "").rstrip("/")
+    return f"{base}/g/{code}/", f"{base}/edit/{code}#key={edit_key}"
+
+
+async def publish(source: Path, *, title: str, lock: Lock, reveal_at: datetime | None = None, gift_id: UUID | None = None,
+                  base_url: str | None = "http://127.0.0.1:8000") -> Published:
+    """Publishes a gift folder (scene.json, manifest.json, optional media/) in one go (the CLI, hand-built gifts).
+    base_url=None skips the smoke test. A failure removes the record too: never a broken link."""
+    _check_request(title, lock, reveal_at)
+    check_gift(source)
+    async with db.acquire() as conn:
+        code, edit_key = await register(conn, title=title, lock=lock, reveal_at=reveal_at, gift_id=gift_id)
+    try:
+        version = await go_live(code, source, base_url=base_url, lock=lock)
+    except BaseException:
         await db.execute(Q.delete_published_record, code)
         raise
-    base = (base_url or "").rstrip("/")
-    return Published(code=code, link=f"{base}/g/{code}/", edit_link=f"{base}/edit/{code}#key={edit_key}",
-                     player_version=version)
+    link, edit_link = links(code, edit_key, base_url)
+    return Published(code=code, link=link, edit_link=edit_link, player_version=version)
 
 
 def main(argv: list[str] | None = None) -> None:

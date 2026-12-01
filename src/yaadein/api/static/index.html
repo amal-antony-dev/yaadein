@@ -127,6 +127,18 @@
       <p><button id="acceptBtn">Accept this idea</button></p>
     </div>
     <section id="accepted" class="card done" hidden><p id="acceptedText"></p></section>
+    <!-- test harness only: build progress, preview, approve (M3a slice 6) -->
+    <section id="buildBox" class="card" hidden>
+      <p id="buildText"></p>
+      <p id="previewLink" hidden><a target="_blank">Preview your gift</a></p>
+      <form id="publishForm" hidden>
+        <input id="pubTitle" placeholder="Title (shown before unlocking)" value="A gift for you">
+        <input id="pubQuestion" placeholder="Question they must answer">
+        <input id="pubAnswers" placeholder="Accepted answers, separated by ;">
+        <button>Publish</button>
+      </form>
+      <p id="publishedText"></p>
+    </section>
   </section>
 </main>
 
@@ -366,6 +378,27 @@ $("tweakSend").onclick = () => tweak($("tweakText").value.trim(), false);
 $("moreIdeas").onclick = () => send("more_ideas");
 $("acceptBtn").onclick = () => chosen && send("accept", { concept_id: chosen.id });
 
+function showBuild(text) { $("buildBox").hidden = false; $("buildText").textContent = text; }
+function showPreview(url) {
+  if (!url) return;
+  $("buildBox").hidden = false;
+  $("previewLink").hidden = false; $("previewLink").querySelector("a").href = url;
+  $("publishForm").hidden = false;
+}
+$("publishForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showError("");
+  try {
+    const r = await api("/actions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idempotency_key: crypto.randomUUID(), action: { type: "publish",
+        title: $("pubTitle").value, lock: "question", question: $("pubQuestion").value,
+        answers: $("pubAnswers").value.split(";").map((a) => a.trim()).filter(Boolean) } }) });
+    $("publishForm").hidden = true;
+    // shown once: the edit link is never stored
+    $("publishedText").textContent = `Your private edit link (save it now, it is shown only once): ${r.edit_link}`;
+  } catch (err) { showError(err.message); }
+});
+
 function showAccepted(text) {
   showIdeas();
   $("chosen").hidden = true; $("cards").innerHTML = ""; $("moreBox").hidden = true; ideaStatus("");
@@ -411,6 +444,13 @@ function listen(after) {
   on("concept.updated", (d) => { ideaStatus(d.change_summary); showChosen(d.concept); });
   on("concept.conflict", (d) => ideaStatus(d.message));
   on("concept.accepted", (d) => showAccepted(d.text));
+  on("build.progress", (d) => showBuild(d.text));
+  on("build.waiting", (d) => showBuild(d.text));
+  on("build.failed", (d) => showBuild(d.message));
+  on("build.ready", (d) => { showBuild(d.text); showPreview(d.preview); });
+  on("gift.publishing", (d) => showBuild(d.text));
+  on("gift.published", (d) => { $("publishedText").textContent = `${d.text} ${d.link}`; });
+  on("gift.publish_failed", (d) => showBuild(d.message));
 }
 
 // ---------- startup ----------
@@ -424,6 +464,8 @@ async function load() {
   }
   for (const p of s.photos) photos.set(p.id, p);
   if (s.concepts) renderConceptStage(s.concepts);
+  if (s.build) { showBuild(`Build: ${s.build.status}`); showPreview(s.build.preview); }
+  if (s.published) { $("publishForm").hidden = true; $("publishedText").textContent = `Published (${s.published.status}): ${s.published.link}`; }
   else if (s.pending) showPrompt(s.pending);
   else if (s.photos_prompt) showPhotoStep(s.photos_prompt);
   listen(s.last_event_seq);

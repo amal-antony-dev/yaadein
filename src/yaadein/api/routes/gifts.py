@@ -7,17 +7,24 @@
     POST   /gifts/{id}/uploads                 add a photo (max 15)
     DELETE /gifts/{id}/uploads/{upload_id}     remove a photo
     GET    /gifts/{id}/uploads/{upload_id}/thumb   small preview for the sender's page
+    GET    /gifts/{id}/preview/                the built gift, played as the recipient will see it (no lock)
+
+Approving and publishing are actions too (`publish`, `new_edit_link`): their response carries the gift link and
+the private edit link, which is shown only there (never stored, never in an event).
 """
 
 import asyncio
 import logging
+import mimetypes
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sse_starlette.sse import EventSourceResponse
 
 from yaadein.api.auth import new_token, require_sender, set_session_cookie
 from yaadein.core import llm, storage
+from yaadein.core.config import settings
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 from yaadein.core.events import add_event, hub
@@ -25,7 +32,8 @@ from yaadein.core.schemas import events as E
 from yaadein.concepts import service as concepts
 from yaadein.concepts.machine import ConceptState
 from yaadein.core.gifts import ActionRejected, Busy
-from yaadein.core.schemas.actions import CONCEPT_ACTIONS, ActionIn
+from yaadein.core.schemas.actions import CONCEPT_ACTIONS, PUBLISH_ACTIONS, ActionIn
+from yaadein.deployer import service as publishing
 from yaadein.intake import photos as photo_proc
 from yaadein.intake import service as intake
 from yaadein.intake.machine import IntakeState
@@ -54,6 +62,8 @@ async def snapshot(gift_id: UUID = Depends(require_sender)):
         if state.phase in ("photos", "avoid"):
             photos_prompt = intake.photos_prompt(gift, await intake.load_snapshot(conn, gift, state))
         concept_stage = await _concept_snapshot(conn, gift) if gift["stage"] != "intake" else None
+        build = await conn.fetchrow(Q.latest_build, gift_id) if gift["stage"] in ("building", "published") else None
+        published = await conn.fetchrow(Q.published_of_gift, gift_id)
     seq_of = {a["id"]: a["seq"] for a in answers}
     return {
         "gift_id": str(gift_id), "stage": gift["stage"], "phase": state.phase,
@@ -64,6 +74,10 @@ async def snapshot(gift_id: UUID = Depends(require_sender)):
         "photos": [_photo_json(gift_id, p, seq_of) for p in photos],
         "photos_prompt": photos_prompt,
         "concepts": concept_stage,
+        "build": {"status": build["status"], "step": build["step"],
+                  "preview": f"/gifts/{gift_id}/preview/" if build["state"].get("package") else None} if build else None,
+        "published": {"status": published["status"], "title": published["title"],
+                      "link": f"{settings().public_base_url.rstrip('/')}/g/{published['code']}/"} if published else None,
         "last_event_seq": last_seq,
     }
 
@@ -71,9 +85,13 @@ async def snapshot(gift_id: UUID = Depends(require_sender)):
 @router.post("/{gift_id}/actions")
 async def act(body: ActionIn, gift_id: UUID = Depends(require_sender)):
     """The step is complete when this returns (200); what comes next arrives over the event stream."""
-    stage = concepts if isinstance(body.action, CONCEPT_ACTIONS) else intake
+    out: dict = {}
     try:
-        duplicate = await stage.apply_action(gift_id, body.idempotency_key, body.action)
+        if isinstance(body.action, PUBLISH_ACTIONS):
+            duplicate, out = await publishing.apply_action(gift_id, body.idempotency_key, body.action)
+        else:
+            stage = concepts if isinstance(body.action, CONCEPT_ACTIONS) else intake
+            duplicate = await stage.apply_action(gift_id, body.idempotency_key, body.action)
     except ActionRejected as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
     except Busy as e:
@@ -84,7 +102,7 @@ async def act(body: ActionIn, gift_id: UUID = Depends(require_sender)):
     except llm.LLMError:
         log.exception("model call failed for gift %s", gift_id)
         raise HTTPException(status_code=503, detail="Something went wrong on our side. Please try again.") from None
-    return {"ok": True, "duplicate": duplicate}
+    return {"ok": True, "duplicate": duplicate, **out}
 
 
 @router.post("/{gift_id}/uploads", status_code=201)
@@ -194,3 +212,33 @@ def _photo_json(gift_id: UUID, p, seq_of: dict) -> dict:
 def _json(data) -> str:
     import json
     return json.dumps(data, ensure_ascii=False)
+
+
+# ---- the sender's preview -----------------------------------------------------------------------------------------
+# The packaged gift (builder/package.py) in its own player build, with the sender's cookie (path /gifts/<id>) and
+# no lock. The player loads gift/scene.json and gift/manifest.json next to itself, like in local development.
+
+PREVIEW_FILES = {"gift/scene.json": "scene.json", "gift/manifest.json": "manifest.json"}
+PRIVATE = {"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff"}
+
+
+@router.get("/{gift_id}/preview", include_in_schema=False)
+async def preview_root(gift_id: UUID = Depends(require_sender)):
+    return RedirectResponse(f"/gifts/{gift_id}/preview/", status_code=308)
+
+
+@router.get("/{gift_id}/preview/{path:path}", include_in_schema=False)
+async def preview(path: str, gift_id: UUID = Depends(require_sender)):
+    build = await db.fetchrow(Q.latest_build, gift_id)
+    pre = build["state"].get("package") if build is not None else None
+    if not pre:
+        raise HTTPException(status_code=404, detail="Your gift isn't ready to preview yet.")
+    if ".." in path or path.startswith("/"):
+        raise HTTPException(status_code=404)
+    if path in ("", "index.html"):
+        page = (await asyncio.to_thread(storage.get, f"{pre}/player/index.html")).decode()
+        return HTMLResponse(page.replace("</head>", '<meta name="robots" content="noindex"></head>', 1), headers=PRIVATE)
+    key = f"{pre}/{PREVIEW_FILES[path]}" if path in PREVIEW_FILES else f"{pre}/player/{path}"
+    if not storage.exists(key):
+        raise HTTPException(status_code=404)
+    return FileResponse(storage.local_path(key), media_type=mimetypes.guess_type(path)[0], headers=PRIVATE)

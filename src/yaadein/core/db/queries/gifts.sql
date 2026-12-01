@@ -35,3 +35,6 @@ UPDATE gifts SET busy_token = NULL, busy_until = NULL WHERE id = $1 AND busy_tok
 
 -- name: next_answer_seq
 SELECT count(*) FROM answers WHERE gift_id = $1;
+
+-- name: set_gift_stage
+UPDATE gifts SET stage = $2, updated_at = now() WHERE id = $1;
