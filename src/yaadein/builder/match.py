@@ -334,6 +334,8 @@ async def build_components(ctx: StepContext) -> None:
     for name, c in ctx.state.components.items():
         if c.status == "done" and c.ref and c.ref not in kit.catalogue():
             c.status, c.findings = "waiting", [Issue(path=name, rule="missing_ref", message=f"{c.ref} isn't in the kit")]
+        if c.status == "failed":          # left out of the gift (author.simplify): nothing to wait for
+            continue
         if c.status != "done":
             c.status = "by_hand" if c.status == "waiting" else c.status
             waiting.append(name)

@@ -17,6 +17,7 @@ Several processes would need a shared limiter (later).
 """
 
 import asyncio
+import base64
 import json
 import logging
 import time
@@ -112,15 +113,20 @@ def _groq() -> AsyncGroq:
     return AsyncGroq(api_key=settings().groq_api_key or None)
 
 
+IMAGE_TOKENS = 1300            # what one screenshot costs, roughly (for the rate limiter's estimate)
+
+
 def estimate_tokens(system: str, messages: list[dict], max_tokens: int) -> int:
     chars = len(system) + sum(len(m["content"]) for m in messages)
-    return int(chars / CHARS_PER_TOKEN) + max_tokens
+    images = sum(len(m.get("images") or ()) for m in messages)
+    return int(chars / CHARS_PER_TOKEN) + images * IMAGE_TOKENS + max_tokens
 
 
 async def complete_json(model: str, system: str, messages: list[dict], schema: type[BaseModel],
                         temperature: float = 0.7, max_wait: float | None = None,
                         max_tokens: int = 2000) -> LLMResult:
-    """One model call returning raw JSON text. messages: [{"role": "user"|"assistant", "content": str}].
+    """One model call returning raw JSON text. messages: [{"role": "user"|"assistant", "content": str}]; a user
+    message may also carry "images": [PNG bytes] (vision models only).
     max_wait: how long to wait for rate-limit room (default settings.llm_max_wait; workers can wait longer).
     max_tokens: cap on the output (including any hidden reasoning); also what the limiter reserves for it."""
     t0 = time.monotonic()
@@ -163,7 +169,9 @@ async def complete_json(model: str, system: str, messages: list[dict], schema: t
 
 async def _call_gemini(model, system, messages, schema, temperature, max_tokens) -> tuple[str, int | None]:
     contents = [types.Content(role="model" if m["role"] == "assistant" else "user",
-                              parts=[types.Part(text=m["content"])]) for m in messages]
+                              parts=[types.Part(text=m["content"]),
+                                     *(types.Part.from_bytes(data=img, mime_type="image/png") for img in m.get("images") or ())])
+                for m in messages]
     cfg = types.GenerateContentConfig(system_instruction=system, temperature=temperature,
                                       response_mime_type="application/json", response_schema=schema,
                                       max_output_tokens=max_tokens)
@@ -177,6 +185,7 @@ async def _call_gemini(model, system, messages, schema, temperature, max_tokens)
 async def _call_groq(model, system, messages, schema, temperature, max_tokens) -> tuple[str, int | None]:
     kwargs = dict(model=model, temperature=temperature, max_completion_tokens=max_tokens,
                   reasoning_effort=GROQ_REASONING.get(model, "none"))
+    messages = [_groq_message(m) for m in messages]
     if model not in _no_json_schema:
         try:
             r = await _groq().chat.completions.create(
@@ -195,6 +204,14 @@ async def _call_groq(model, system, messages, schema, temperature, max_tokens) -
         messages=[{"role": "system", "content": f"{system}\n\nReply with JSON matching this JSON Schema:\n{shape}"},
                   *messages])
     return _groq_result(model, r)
+
+
+def _groq_message(m: dict) -> dict:
+    if not m.get("images"):
+        return {"role": m["role"], "content": m["content"]}
+    return {"role": m["role"], "content": [{"type": "text", "text": m["content"]}, *(
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(img).decode()}}
+        for img in m["images"])]}
 
 
 def _groq_result(model, r) -> tuple[str, int | None]:

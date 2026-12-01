@@ -1,0 +1,24 @@
+{
+  "id": "kit:env/studio",
+  "version": 1,
+  "kind": "env",
+  "description": "A plain test studio: a floor, a back wall and a plinth, evenly lit. The Author tests new components here; never used in gifts.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "frame": {"enum": ["small", "medium", "large"], "default": "small"}
+    },
+    "additionalProperties": false
+  },
+  "anchors": {
+    "studio_start": {"kind": "viewpoint"},
+    "plinth": {"kind": "point"},
+    "plinth.top": {"kind": "surface", "size": [1.2, 1.2], "holds": 1},
+    "plinth.view": {"kind": "viewpoint"}
+  },
+  "footprint": null,
+  "animations": [],
+  "styles": ["low_poly", "toon", "pastel"],
+  "shows": [],
+  "status": "draft"
+}

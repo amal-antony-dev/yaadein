@@ -78,9 +78,14 @@ class Published:
 # ---- steps --------------------------------------------------------------------------------------------------------
 
 def check_gift(source: Path) -> tuple[Script, Manifest]:
+    """Validates a gift folder; its own components (components/, from a build) count as part of the kit."""
     script = Script.model_validate_json((source / "scene.json").read_text())
     manifest = Manifest.model_validate_json((source / "manifest.json").read_text())
-    issues = validate(script, manifest, kit.catalogue())
+    token = kit.use_gift_components(source / "components")
+    try:
+        issues = validate(script, manifest, kit.catalogue())
+    finally:
+        kit.reset_gift_components(token)
     if issues:
         raise PublishFailed("the gift doesn't validate:\n  " + "\n  ".join(map(str, issues)))
     return script, manifest
@@ -91,13 +96,17 @@ def build_player() -> tuple[Path, str]:
     r = subprocess.run(["npm", "run", "build"], cwd=PLAYER, capture_output=True, text=True)
     if r.returncode:
         raise PublishFailed(f"player build failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
-    dist = PLAYER / "dist"
+    return PLAYER / "dist", version_of(PLAYER / "dist")
+
+
+def version_of(dist: Path) -> str:
+    """package version + a hash of the build's files (source maps aside)."""
     h = hashlib.sha256()
     for f in sorted(p for p in dist.rglob("*") if p.is_file() and p.suffix != ".map"):
         h.update(str(f.relative_to(dist)).encode())
         h.update(f.read_bytes())
     version = json.loads((PLAYER / "package.json").read_text())["version"]
-    return dist, f"{version}+{h.hexdigest()[:10]}"
+    return f"{version}+{h.hexdigest()[:10]}"
 
 
 def preview_image(title: str, palette: list[str]) -> bytes:
@@ -235,7 +244,11 @@ async def go_live(code: str, source: Path, *, base_url: str | None, lock: Lock |
     if g["status"] == "live":
         return g["player_version"]          # a retried job after success: nothing to do
     script, manifest = check_gift(source)
-    dist, version = await asyncio.to_thread(build_player)
+    if (source / "player" / "index.html").exists():   # a built gift: ship the player it was verified with
+        dist = source / "player"
+        version = await asyncio.to_thread(version_of, dist)
+    else:                                              # a hand-built gift folder (M0): build the kit's player
+        dist, version = await asyncio.to_thread(build_player)
     public = P.public_json(g["title"], g["lock_kind"], g["lock_question"], g["lock_hint"], g["reveal_at"])
     try:
         await asyncio.to_thread(store_files, code, source, dist, script, manifest, public)

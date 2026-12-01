@@ -8,23 +8,29 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const kitDir = path.resolve(here, "../../library/kit");
+// KIT_DIR: the shared kit (default library/kit). GIFT_KIT: a build's own draft components (gift:<kind>/<name>@draftN,
+// written by the Author), bundled into that gift's player only.
+const kitDir = path.resolve(process.env.KIT_DIR ?? path.resolve(here, "../../library/kit"));
+const giftDir = process.env.GIFT_KIT ? path.resolve(process.env.GIFT_KIT) : null;
 const outDir = path.resolve(here, "../src/kit/components");
 const out = path.resolve(here, "../src/kit/registry.generated.ts");
 
 fs.rmSync(outDir, { recursive: true, force: true });
 const entries = [], cssImports = [], credits = {};
 let withCode = 0;
-for (const kind of fs.readdirSync(kitDir).sort())
-  for (const name of fs.readdirSync(path.join(kitDir, kind)).sort())
-    for (const version of fs.readdirSync(path.join(kitDir, kind, name)).sort()) {
-      const src = path.join(kitDir, kind, name, version);
+const dirs = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((x) => fs.statSync(path.join(d, x)).isDirectory()).sort() : []);
+for (const [root, sub] of [[kitDir, ""], ...(giftDir ? [[giftDir, "gift/"]] : [])])
+for (const kind of dirs(root))
+  for (const name of dirs(path.join(root, kind)))
+    for (const version of dirs(path.join(root, kind, name))) {
+      const src = path.join(root, kind, name, version);
       if (!fs.existsSync(path.join(src, "component.json"))) continue;
       const c = JSON.parse(fs.readFileSync(path.join(src, "component.json"), "utf8"));
-      const rel = `./components/${kind}/${name}/${version}`;
+      if (sub && !c.id.startsWith("gift:")) throw new Error(`${src}: a gift's own component must have a gift: id`);
+      const rel = `./components/${sub}${kind}/${name}/${version}`;
       const hasCode = fs.existsSync(path.join(src, "index.tsx"));
       const hasCss = fs.existsSync(path.join(src, "style.css"));
-      if (hasCode || hasCss) fs.cpSync(src, path.join(outDir, kind, name, version), { recursive: true });
+      if (hasCode || hasCss) fs.cpSync(src, path.join(outDir, sub, kind, name, version), { recursive: true });
       if (hasCss) cssImports.push(`import "${rel}/style.css";`);
       if (hasCode) withCode++;
       // credits: every recorded asset (font, model, music) of the component, for the gift's credits screen

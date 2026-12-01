@@ -4,9 +4,11 @@ hand-built gift has (M0), plus what the sender's preview needs.
     builds/<build id>/package/
         scene.json, manifest.json   the gift (validated once more)
         report.json                 the verifier's report (findings, screenshot keys)
-        player/                     the player build the gift was verified with (the preview plays it)
+        player/                     the player build the gift was verified with (the preview plays it, the
+                                    publisher ships it)
+        components/                 the gift's own components (gift:<kind>/<name>@draftN), if the Author made any
 
-The publisher reads scene.json and manifest.json from here and freezes its own player build into the published gift.
+The publisher publishes exactly this: the scene, the texts and the player that passed verification.
 """
 
 import asyncio
@@ -14,6 +16,7 @@ import json
 
 from yaadein.builder import verify
 from yaadein.builder.orchestrator import BuildFailed, StepContext
+from yaadein.builder.player_build import components_dir
 from yaadein.builder.script import assemble
 from yaadein.builder.validate import validate
 from yaadein.core import kit, storage
@@ -53,5 +56,8 @@ async def step(ctx: StepContext) -> None:
     pre = prefix(ctx.build_id)
     await asyncio.to_thread(_store, pre, script.model_dump_json(by_alias=True, exclude_none=True),
                             manifest.model_dump_json(), json.dumps(report.model_dump(mode="json")))
-    await asyncio.to_thread(_store_player, pre, await verify.player())
+    await asyncio.to_thread(_store_player, pre, await verify.player(ctx.build_id))
+    own = components_dir(ctx.build_id)
+    if own.is_dir():                            # the gift's own components travel with it (the publisher checks them)
+        await asyncio.to_thread(storage.put_tree, f"{pre}/components", own)
     ctx.state.package = pre

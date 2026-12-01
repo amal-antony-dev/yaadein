@@ -67,6 +67,48 @@ CREATE SEQUENCE public.answers_id_seq
 ALTER SEQUENCE public.answers_id_seq OWNED BY public.answers.id;
 
 --
+-- Name: author_attempts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.author_attempts (
+    id bigint NOT NULL,
+    build_id bigint,
+    component text NOT NULL,
+    kind text NOT NULL,
+    attempt integer NOT NULL,
+    brief jsonb NOT NULL,
+    base_ref text,
+    model text NOT NULL,
+    meta jsonb,
+    code text,
+    checks jsonb DEFAULT '[]'::jsonb NOT NULL,
+    screenshots jsonb DEFAULT '[]'::jsonb NOT NULL,
+    judge jsonb,
+    passed boolean NOT NULL,
+    reason text,
+    tokens integer,
+    seconds real,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
+-- Name: author_attempts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.author_attempts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: author_attempts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.author_attempts_id_seq OWNED BY public.author_attempts.id;
+
+--
 -- Name: build_steps; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -432,6 +474,12 @@ CREATE TABLE public.uploads (
 ALTER TABLE ONLY public.answers ALTER COLUMN id SET DEFAULT nextval('public.answers_id_seq'::regclass);
 
 --
+-- Name: author_attempts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.author_attempts ALTER COLUMN id SET DEFAULT nextval('public.author_attempts_id_seq'::regclass);
+
+--
 -- Name: build_steps id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -492,6 +540,13 @@ ALTER TABLE ONLY public.answers
 
 ALTER TABLE ONLY public.answers
     ADD CONSTRAINT answers_pkey PRIMARY KEY (id);
+
+--
+-- Name: author_attempts author_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.author_attempts
+    ADD CONSTRAINT author_attempts_pkey PRIMARY KEY (id);
 
 --
 -- Name: build_steps build_steps_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -585,6 +640,18 @@ ALTER TABLE ONLY public.uploads
     ADD CONSTRAINT uploads_pkey PRIMARY KEY (id);
 
 --
+-- Name: author_attempts_component; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX author_attempts_component ON public.author_attempts USING btree (component, created_at);
+
+--
+-- Name: author_attempts_passed; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX author_attempts_passed ON public.author_attempts USING btree (passed, created_at);
+
+--
 -- Name: build_steps_build; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -668,6 +735,13 @@ CREATE TRIGGER jobs_notify AFTER INSERT ON public.jobs FOR EACH ROW EXECUTE FUNC
 
 ALTER TABLE ONLY public.answers
     ADD CONSTRAINT answers_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE CASCADE;
+
+--
+-- Name: author_attempts author_attempts_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.author_attempts
+    ADD CONSTRAINT author_attempts_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE SET NULL;
 
 --
 -- Name: build_steps build_steps_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

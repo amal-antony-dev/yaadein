@@ -15,7 +15,9 @@ import logging
 import tempfile
 from pathlib import Path
 
+from yaadein.builder import player_build
 from yaadein.builder import script as S
+from yaadein.builder.player_build import components_dir
 from yaadein.builder.design import GiftDesign
 from yaadein.builder.orchestrator import BuildFailed, StepContext, StepFailed
 from yaadein.builder.state import Issue, VerifyReport
@@ -31,9 +33,13 @@ _player: Path | None = None
 _player_lock = asyncio.Lock()
 
 
-async def player() -> Path:
-    """The player build, made once per process (the same build the publisher ships)."""
+async def player(build_id: int | None = None) -> Path:
+    """The player build for a build: with the build's own components (the Author's) bundled in, built for it
+    (builds/<id>/player); without any, the shared kit-only build, made once per process."""
     global _player
+    own = components_dir(build_id) if build_id is not None else None
+    if own is not None and own.is_dir() and any(own.iterdir()):
+        return await asyncio.to_thread(player_build.build, storage.local_path(f"builds/{build_id}/player"), own)
     async with _player_lock:
         if _player is None:
             from yaadein.deployer.publish import build_player
@@ -51,7 +57,7 @@ async def play_build(ctx: StepContext, target: str, editables: dict, out: Path) 
     gift.mkdir(parents=True)
     (gift / "scene.json").write_text(script.model_dump_json(by_alias=True, exclude_none=True))
     (gift / "manifest.json").write_text(manifest.model_dump_json())
-    return await playthrough.play(gift, await player(), out / "screens", viewports(target))
+    return await playthrough.play(gift, await player(ctx.build_id), out / "screens", viewports(target))
 
 
 def by_scene(findings: list[Issue]) -> dict[str, list[Issue]]:

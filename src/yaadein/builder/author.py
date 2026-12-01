@@ -1,0 +1,407 @@
+"""The Author (M3b): builds a missing component from its component brief, in the build_components step.
+
+For each brief (props and effects; environments stay by hand for now), at most MAX_ATTEMPTS attempts:
+1. a model writes the component: index.tsx plus its metadata (params, footprint, animations), against the kit's
+   contract, with a kit component of the same kind as a worked example (or the base component, for "almost");
+2. code checks it: allowed imports only, nothing loaded from anywhere, no forbidden APIs, its size, the brief's
+   parameters and animations declared and used;
+3. it is compiled into the player (an isolated build) and rendered in the test studio (verifier/component_test):
+   drawn, the right size for its footprint, its animation or effect visible, no errors;
+4. a vision model judges the screenshots against the brief (advisory when no vision model is available);
+then the next attempt gets the previous code and exactly what went wrong.
+
+A passing attempt becomes gift:<kind>/<name>@draft<n> in the build's own components (player_build.components_dir).
+None passing: the component falls back to "by_hand" and the build pauses as in M3a. EVERY attempt is recorded in
+author_attempts (training-ready: brief, code, checks, screenshots, verdict, pass/fail and why), failures included.
+Models are tried in order of availability (settings.author_models / judge_models).
+"""
+
+import asyncio
+import json
+import logging
+import re
+import shutil
+import tempfile
+import time
+import uuid
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationError
+
+from yaadein.builder import player_build
+from yaadein.builder.orchestrator import Made, StepContext, run_parallel
+from yaadein.builder.state import ComponentState, Issue
+from yaadein.builder.validate import validate
+from yaadein.builder.verifier import component_test as CT
+from yaadein.core import harness, kit, llm, storage
+from yaadein.core.config import ROOT, settings
+from yaadein.core.db import pool as db
+from yaadein.core.prompts import load_prompts
+from yaadein.core.schemas.scene import KitComponent, Manifest, Script
+
+log = logging.getLogger(__name__)
+P = load_prompts(Path(__file__).parent / "prompts" / "author.yaml")
+KINDS = ("prop", "fx")
+MAX_ATTEMPTS = 3
+MAX_CODE = 12_000
+MAX_TOKENS = 4500
+WAIT = 180.0
+STYLES = ["low_poly", "toon", "pastel"]
+ROLES = "base, floor, wall, accent, text, wood, fabric, metal, glass, plant, light"
+EXAMPLES = {"prop": "kit:prop/desk_lamp@1", "fx": "kit:fx/glow_grow@1"}
+ALLOWED_IMPORTS = {"react", "three", "@react-three/fiber", "@react-three/drei", "@yaadein/runtime"}
+IMPORT = re.compile(r"""^\s*import\s+(?:type\s+)?(?:([\s\S]*?)\s+from\s+)?["']([^"']+)["']""", re.M)
+BANNED = re.compile(r"\b(fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|"
+                    r"importScripts|sendBeacon|eval|require)\s*\(|\bnew\s+Function\b|\bimport\s*\(|document\.cookie|"
+                    r"window\.(open|location)|\blocation\.(href|assign|replace)|dangerouslySetInnerHTML")
+BANNED_DREI = {"Html", "Text", "Text3D", "useGLTF", "Gltf", "useTexture", "useLoader", "useFBX", "Environment",
+               "useEnvironment", "Cloud", "Clouds", "Image", "Svg", "useVideoTexture", "PositionalAudio", "Stage"}
+
+
+# ---- what the Author returns --------------------------------------------------------------------------------------
+
+class ParamSpec(BaseModel):
+    name: str
+    type: Literal["choice", "number", "boolean", "text"]
+    choices: list[str] = []
+    minimum: float | None = None
+    maximum: float | None = None
+    default: str
+    what: str = ""
+
+
+class AuthorOut(BaseModel):
+    description: str
+    params: list[ParamSpec] = []
+    footprint: list[float] = []          # props: [width, depth] in metres
+    animations: list[str] = []
+    code: str
+
+
+class JudgeVerdict(BaseModel):
+    looks_like_brief: bool
+    score: int = Field(ge=1, le=5)
+    problems: list[str] = []
+
+
+# ---- metadata, by code ----------------------------------------------------------------------------------------------
+
+def _default(p: ParamSpec):
+    if p.type == "boolean":
+        return p.default.strip().lower() in ("true", "yes", "1")
+    if p.type == "number":
+        try:
+            return float(p.default)
+        except ValueError:
+            return p.minimum or 0
+    return p.default
+
+
+def params_schema(params: list[ParamSpec]) -> dict:
+    props = {}
+    for p in params:
+        if p.type == "choice":
+            props[p.name] = {"enum": p.choices, "default": p.default}
+        elif p.type == "number":
+            props[p.name] = {"type": "number", **({"minimum": p.minimum} if p.minimum is not None else {}),
+                             **({"maximum": p.maximum} if p.maximum is not None else {}), "default": _default(p)}
+        elif p.type == "boolean":
+            props[p.name] = {"type": "boolean", "default": _default(p)}
+        else:
+            props[p.name] = {"type": "string", "maxLength": 40, "default": p.default}
+    return {"type": "object", "properties": props, "additionalProperties": False}
+
+
+def component(name: str, kind: str, version: str, out: AuthorOut) -> KitComponent:
+    return KitComponent(id=f"gift:{kind}/{name}", version=version, kind=kind, description=out.description,
+                        params=params_schema(out.params),
+                        footprint=tuple(out.footprint[:2]) if kind == "prop" and len(out.footprint) >= 2 else None,
+                        animations=out.animations if kind == "prop" else [], styles=STYLES, status="draft")
+
+
+def defaults(out: AuthorOut) -> dict:
+    return {p.name: _default(p) for p in out.params}
+
+
+# ---- code checks ----------------------------------------------------------------------------------------------------
+
+def code_issues(out: AuthorOut, brief, kind: str) -> list[Issue]:
+    issues: list[Issue] = []
+    add = lambda rule, msg: issues.append(Issue(path=brief.id, rule=rule, message=msg))  # noqa: E731
+    code = out.code
+    if len(code) > MAX_CODE:
+        add("too_long", f"the code is {len(code)} characters; keep it under {MAX_CODE}")
+    if not re.search(r"\bexport\s+default\b", code):
+        add("no_default_export", "the component must be the file's default export")
+    for names, module in IMPORT.findall(code):
+        if module not in ALLOWED_IMPORTS:
+            add("import", f"'{module}' can't be imported: only {', '.join(sorted(ALLOWED_IMPORTS))}")
+        if module == "@react-three/drei":
+            used = set(re.findall(r"\b([A-Za-z_]\w*)\b", names))
+            for bad in sorted(used & BANNED_DREI):
+                add("loads_files", f"drei's {bad} loads files or draws text/HTML; build the look from geometry")
+    if m := BANNED.search(code):
+        add("forbidden_api", f"'{m.group(0)}' isn't allowed in a component")
+    if re.search(r"""["'](https?:)?//""", code):
+        add("loads_files", "no URLs: nothing may be loaded from anywhere")
+    for p in out.params:
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", p.name):
+            add("param_name", f"parameter '{p.name}' must be lowercase_with_underscores")
+        elif not re.search(rf"\b{p.name}\b", code):
+            add("param_unused", f"the parameter '{p.name}' is declared but the code never reads it")
+        if p.type == "choice" and (not p.choices or p.default not in p.choices):
+            add("param_choice", f"the choice parameter '{p.name}' needs choices, with its default among them")
+    declared = {p.name for p in out.params}
+    for name in brief.params:
+        if name not in declared:
+            add("brief_param", f"the brief needs a parameter '{name}' ({brief.params[name]})")
+    if kind == "prop":
+        if len(out.footprint) < 2 or not all(0.02 <= v <= 2.5 for v in out.footprint[:2]):
+            add("footprint", "a prop needs a footprint [width, depth] in metres, each between 0.02 and 2.5")
+        for a in brief.animations:
+            if a not in out.animations:
+                add("brief_animation", f"the brief needs an animation '{a}'")
+        for a in out.animations:
+            if f'"{a}"' not in code and f"'{a}'" not in code:
+                add("animation_unused", f"the animation '{a}' is declared but the code never plays it "
+                                        f"(compare animation?.name with \"{a}\")")
+    return issues
+
+
+# ---- the prompt -----------------------------------------------------------------------------------------------------
+
+def _source(ref: str) -> tuple[str, str]:
+    c = kit.catalogue()[ref]
+    kind, rest = c.id.split(":")[1].split("/")
+    folder = ROOT / "library" / "kit" / kind / rest / str(c.version)
+    return kit.dump(c), (folder / "index.tsx").read_text()
+
+
+def prompt(brief, kind: str, style: str) -> tuple[str, str]:
+    meta, code = _source(EXAMPLES[kind])
+    contract = (ROOT / "player" / "src" / "runtime" / "kit-api.ts").read_text()
+    system = P.render("system", contract=contract, roles=ROLES, max_chars=MAX_CODE, example_meta=meta,
+                      example_code=code)
+    base = ""
+    if brief.base and brief.base in kit.catalogue():
+        base_meta, base_code = _source(brief.base)
+        base = P.render("base", base_ref=brief.base, base_meta=base_meta, base_code=base_code)
+    shown = brief.model_dump(exclude={"used_in", "base", "style"}, exclude_defaults=True)
+    user = P.render("user", brief=json.dumps(shown, ensure_ascii=False, indent=1), style=style, base=base)
+    return system, user
+
+
+QUICK_WAIT = 10.0           # first pass: a model without rate-limit room right now is skipped, not waited for
+
+
+async def _call(models: list[str], system: str, messages: list[dict], schema, max_tokens: int, temperature: float):
+    """The first model that answers, AVAILABILITY first: a pass over every model that skips any without room right
+    now (rate limit) or that is overloaded, then, if none answered, a patient pass. Raises the last LLMError."""
+    last: Exception | None = None
+    for wait in (QUICK_WAIT, WAIT):
+        for model in models:
+            if model in _broken:              # refused this kind of request before (e.g. no vision, a schema)
+                continue
+            try:
+                return model, await llm.complete_json(model, system, messages, schema, temperature=temperature,
+                                                      max_wait=wait, max_tokens=max_tokens)
+            except llm.LLMBusy as e:          # no room now / overloaded: the next one
+                last = e
+            except llm.LLMError as e:         # refused or broken for this request: don't try it again
+                _broken.add(model)
+                last = e
+            harness.record("builder", "model_fallback", rule="author_unavailable", model=model)
+            log.info("%s unavailable for the Author (%s); trying the next", model, last)
+    raise last or llm.LLMError("no Author model configured")
+
+
+_broken: set[str] = set()
+
+
+async def judge(brief, style: str, kind: str, before: Path, after: Path) -> tuple[JudgeVerdict | None, str | None, int]:
+    what = ("Image 1: the component standing on the plinth. Image 2: after it was tapped (its animation, if any)."
+            if kind == "prop" else "Image 1: the studio before the effect. Image 2: during the effect, at the plinth.")
+    messages = [{"role": "user", "content": P.render("judge_user", brief=brief.what, what_images=what),
+                 "images": [before.read_bytes(), after.read_bytes()]}]
+    try:
+        model, r = await _call(settings().judge_models, P.render("judge_system", style=style), messages, JudgeVerdict,
+                               1200, 0.2)
+        return JudgeVerdict.model_validate_json(r.raw), model, r.tokens or 0
+    except (llm.LLMError, ValidationError) as e:
+        log.warning("no judge for %s: %s", brief.id, e)
+        harness.record("builder", "author_unjudged", rule=type(e).__name__)
+        return None, None, 0
+
+
+# ---- one attempt ----------------------------------------------------------------------------------------------------
+
+async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dict], system: str) -> dict:
+    """One attempt, recorded. Returns {passed, out, issues, verdict, folder}."""
+    kind, style = brief.kind, brief.style or "low_poly"
+    t0, tokens, model = time.monotonic(), 0, None
+    out: AuthorOut | None = None
+    issues: list[Issue] = []
+    verdict, judge_model, shots = None, None, []
+    version = f"draft{n}"
+    work = Path(tempfile.mkdtemp(prefix=f"yaadein-author-{name}-"))
+    try:
+        model, r = await _call(settings().author_models, system, messages, AuthorOut, MAX_TOKENS, 0.5)
+        tokens += r.tokens or 0
+        messages.append({"role": "assistant", "content": r.raw})
+        try:
+            out = AuthorOut.model_validate_json(r.raw)
+        except ValidationError as e:
+            issues = [Issue(path=name, rule="schema", message=f"{'.'.join(map(str, x['loc']))}: {x['msg']}")
+                      for x in e.errors()[:5]]
+        if out is not None:
+            issues = code_issues(out, brief, kind)
+        if out is not None and not issues:
+            meta = component(name, kind, version, out)
+            folder = work / "kit" / kind / name / version
+            folder.mkdir(parents=True)
+            (folder / "component.json").write_text(kit.dump(meta))
+            (folder / "index.tsx").write_text(out.code)
+            script, manifest = CT.test_gift(meta.ref, kind, name, defaults(out), meta.animations,
+                                            list(meta.footprint) if meta.footprint else None, style)
+            token = kit.use_gift_components(work / "kit")
+            try:
+                problems = validate(Script.model_validate(script), Manifest.model_validate(manifest), kit.catalogue())
+            finally:
+                kit.reset_gift_components(token)
+            issues = [Issue(path=name, rule=p.rule, message=p.message) for p in problems]
+            if not issues:
+                try:
+                    dist = await asyncio.to_thread(player_build.build, work / "dist", work / "kit", True)
+                except player_build.SandboxError as e:
+                    issues = [Issue(path=name, rule="compile", message=_compile_errors(str(e)))]
+                else:
+                    gift = CT.write_gift(work / "gift", script, manifest)
+                    rep = await CT.render(gift, dist, work / "shots", kind, name, bool(meta.animations))
+                    issues = rep.findings
+                    shots = [p for p in (rep.before, rep.after) if p and p.exists()]
+                    if not issues and len(shots) == 2:
+                        verdict, judge_model, jt = await judge(brief, style, kind, *shots)
+                        tokens += jt
+                        if verdict is not None and not (verdict.looks_like_brief and verdict.score >= 3):
+                            issues = [Issue(path=name, rule="judge", message=f"a reviewer looking at the render "
+                                            f"(score {verdict.score}/5): " + "; ".join(verdict.problems[:5]))]
+        passed = out is not None and not issues
+        keys = _store_shots(ctx.build_id, name, n, shots)
+        await _record(ctx.build_id, name, kind, n, brief, model, out, issues, keys, verdict, judge_model, passed,
+                      tokens, time.monotonic() - t0)
+        await ctx.spend(Made(output=None, model=model, tokens=tokens, seconds=time.monotonic() - t0))
+        harness.record("builder", "author_attempt", rule=issues[0].rule if issues else "passed", model=model,
+                       attempt=n, component_kind=kind, judged=verdict is not None)
+        if passed:                      # into the build's own components
+            dest = player_build.components_dir(ctx.build_id) / kind / name
+            shutil.rmtree(dest, ignore_errors=True)
+            shutil.copytree(work / "kit" / kind / name, dest)
+        return {"passed": passed, "out": out, "issues": issues, "verdict": verdict, "ref": f"gift:{kind}/{name}@{version}"}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _compile_errors(text: str) -> str:
+    lines = [ln for ln in text.splitlines() if "error" in ln.lower() or "components/gift/" in ln]
+    return ("it doesn't compile: " + " | ".join(lines[:6]) if lines else "it doesn't compile: " + text[-600:])[:1200]
+
+
+def _store_shots(build_id: int, name: str, n: int, shots: list[Path]) -> list[str]:
+    tag = f"author/{build_id}-{name}-{n}-{uuid.uuid4().hex[:8]}"
+    keys = []
+    for p in shots:
+        storage.put(f"{tag}/{p.name}", p.read_bytes())
+        keys.append(f"{tag}/{p.name}")
+    return keys
+
+
+async def _record(build_id, name, kind, n, brief, model, out, issues, keys, verdict, judge_model, passed, tokens, seconds):
+    meta = out.model_dump(exclude={"code"}) if out else None
+    await db.execute(
+        "INSERT INTO author_attempts (build_id, component, kind, attempt, brief, base_ref, model, meta, code, checks, "
+        "screenshots, judge, passed, reason, tokens, seconds) "
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
+        build_id or None, name, kind, n, brief.model_dump(mode="json"), brief.base, model or "", meta, out.code if out else None,
+        [{"rule": i.rule, "message": i.message} for i in issues], keys,
+        {"model": judge_model, **verdict.model_dump()} if verdict else None, passed,
+        f"{issues[0].rule}: {issues[0].message}"[:500] if issues else None, tokens, seconds)
+
+
+# ---- one component, then the step ------------------------------------------------------------------------------------
+
+async def build_one(ctx: StepContext, name: str) -> None:
+    c: ComponentState = ctx.state.components[name]
+    brief = c.brief
+    system, user = prompt(brief, brief.kind, brief.style or "low_poly")
+    messages = [{"role": "user", "content": user}]
+    result = None
+    for n in range(c.attempts + 1, c.attempts + 1 + MAX_ATTEMPTS):
+        try:
+            result = await attempt(ctx, name, brief, n, messages, system)
+        except llm.LLMError as e:          # no Author model answered at all: leave it for a later run
+            log.warning("Author for %s: no model available (%s)", name, e)
+            result = {"passed": False, "issues": [Issue(path=name, rule="unavailable", message=str(e)[:300])]}
+            break
+        if result["passed"]:
+            break
+        if result.get("out") is not None:
+            messages.append({"role": "user", "content": P.render("feedback", code="(the code above)", problems="\n".join(
+                f"- {i.message}" for i in result["issues"]))})
+        else:
+            messages.append({"role": "user", "content": P.render("feedback", code="(no valid reply)", problems="\n".join(
+                f"- {i.message}" for i in result["issues"]))})
+    tried = (n - c.attempts) if result else 0
+
+    def done(state) -> None:
+        comp = state.components[name]
+        comp.attempts += tried
+        comp.findings = [] if result and result["passed"] else (result or {}).get("issues", [])[:5]
+        if result and result["passed"]:
+            comp.status, comp.ref = "done", result["ref"]
+        else:
+            comp.status = "by_hand"
+    await ctx.apply(done)
+
+
+async def build_components(ctx: StepContext) -> None:
+    """Step 2b: Authors build what the kit lacks (props and effects, in parallel), then anything still missing waits
+    for us to build it by hand (match.build_components: the M3a pause)."""
+    from yaadein.builder import match
+    todo = [n for n, c in ctx.state.components.items() if c.status == "waiting" and c.brief.kind in KINDS]
+    if todo:
+        errors = await run_parallel(todo, lambda n: build_one(ctx, n))
+        for e in errors:
+            raise e
+    simplify(ctx)
+    kit.use_gift_components(player_build.components_dir(ctx.build_id))
+    await match.build_components(ctx)
+
+
+def simplify(ctx: StepContext) -> list[str]:
+    """The fallback before waiting for us (proposal §2, "simplify"): a component nobody could build is left out of
+    the gift where it isn't essential: a decorative object or effect is dropped from its scenes (a line placed on it
+    moves to a screen caption). The setting and the object the recipient touches are essential: those still wait
+    for us to build by hand. Returns the components dropped."""
+    dropped = []
+    for name, c in ctx.state.components.items():
+        if c.status != "by_hand":
+            continue
+        uses = [(s, m) for s in ctx.state.scenes for m in s.matches if m.get("build") == name]
+        essential = any(m["element"] in (s.design["setting"]["id"], s.design["interaction"]["target"]) for s, m in uses)
+        if not uses or essential:
+            continue
+        for s, m in uses:
+            el = m["element"]
+            m["verdict"] = "dropped"
+            s.design["objects"] = [o for o in s.design["objects"] if o["id"] != el]
+            s.design["effects"] = [e for e in s.design["effects"] if e["id"] != el]
+            for line in s.design["lines"]:
+                if line["where"] == el:
+                    line["where"] = "screen_bottom"
+        c.status = "failed"
+        c.findings = [*c.findings[:4], Issue(path=name, rule="dropped", message="left out of the gift: not essential, "
+                                                                                 "and it couldn't be built")]
+        harness.record("builder", "simplified", rule="dropped_component", uses=len(uses))
+        dropped.append(name)
+    return dropped

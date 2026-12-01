@@ -31,8 +31,9 @@ import asyncpg
 from pydantic import ValidationError
 
 from yaadein.builder import texts
+from yaadein.builder.player_build import components_dir
 from yaadein.builder.state import STEPS, BuildState, Issue, Status
-from yaadein.core import bus, harness
+from yaadein.core import kit, bus, harness
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 from yaadein.core.events import add_event
@@ -244,6 +245,7 @@ async def _run(build_id: int, steps: dict[str, StepHandler], owner: str) -> Stat
         for step in STEPS[STEPS.index(ctx.state.step):] if ctx.state.step in STEPS else ():
             await ctx.event(E.BUILD_PROGRESS, {"step": step, "text": texts.PROGRESS[step]})
             t0 = time.monotonic()
+            kit.use_gift_components(components_dir(build_id))   # the Author's components, as built so far
             await steps[step](ctx)
             ctx.check()                         # before anything reads what the step left behind
             ctx.state.budget.seconds += time.monotonic() - t0

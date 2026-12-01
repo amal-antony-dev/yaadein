@@ -39,6 +39,9 @@ class EvalContext(StepContext):
     """A StepContext that keeps attempts in memory instead of the database."""
     attempts: list[dict] = field(default_factory=list)
 
+    async def save(self, status="running", reason=None) -> None:   # nothing to save outside a real build
+        self.check()
+
     async def record(self, step: str, key: str, attempt: int, ok: bool, made: Made, issues: list[Issue]) -> None:
         self.attempts.append({"step": step, "key": key, "output": made.output, "attempt": attempt, "ok": ok, "model": made.model, "tokens": made.tokens,
                               "seconds": round(made.seconds, 1), "rules": sorted({i.rule for i in issues}),

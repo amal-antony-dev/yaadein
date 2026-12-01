@@ -5,6 +5,7 @@ search index (DESIGN.md §4.3.1). Gift-specific draft components are passed in a
 """
 
 import json
+from contextvars import ContextVar, Token
 from functools import lru_cache
 from pathlib import Path
 
@@ -24,10 +25,37 @@ def load_dir(directory: Path) -> dict[str, KitComponent]:
     return out
 
 
+# a build's own components (gift:<kind>/<name>@draftN, written by the Author), seen alongside the kit by everything
+# that runs for that build (the script step, the validator, packaging, publishing)
+_gift: ContextVar[dict[str, KitComponent]] = ContextVar("gift_components", default={})
+
+
 @lru_cache
-def catalogue() -> dict[str, KitComponent]:
-    """ref (kit:env/train_interior@2) -> metadata, for every version in the kit."""
+def _kit() -> dict[str, KitComponent]:
     return load_dir(KIT_DIR)
+
+
+def catalogue() -> dict[str, KitComponent]:
+    """ref (kit:env/train_interior@2) -> metadata, for every version in the kit, plus the current build's own
+    components (use_gift_components)."""
+    extra = _gift.get()
+    return {**_kit(), **extra} if extra else _kit()
+
+
+catalogue.cache_clear = _kit.cache_clear     # type: ignore[attr-defined]  (components built by hand since start)
+
+
+def use_gift_components(directory: Path | None) -> Token:
+    """From now on (in this task and the tasks it starts), the catalogue includes this folder's gift components."""
+    found = load_dir(directory) if directory is not None and directory.is_dir() else {}
+    bad = [r for r in found if not r.startswith("gift:")]
+    if bad:
+        raise ValueError(f"a gift's own components must have gift: ids: {bad}")
+    return _gift.set(found)
+
+
+def reset_gift_components(token: Token) -> None:
+    _gift.reset(token)
 
 
 def dump(component: KitComponent) -> str:
