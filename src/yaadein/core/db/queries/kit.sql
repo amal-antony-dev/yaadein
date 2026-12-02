@@ -38,3 +38,15 @@ WHERE p.status = $1 ORDER BY p.kind, p.name;
 -- name: decide_proposal
 UPDATE kit_proposals SET status = $2, decided_ref = $3, note = $4, decided_at = now()
 WHERE id = $1 AND status = 'pending' RETURNING id;
+
+-- name: record_kit_uses
+-- the kit components a verified (packaged) build used; idempotent
+INSERT INTO kit_uses (build_id, ref) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING;
+
+-- name: refresh_kit_use_counts
+UPDATE kit_components k SET verified_uses = (SELECT count(*) FROM kit_uses u WHERE u.ref = k.ref), updated_at = now()
+WHERE k.ref = ANY($1::text[]);
+
+-- name: stable_ready
+-- candidates used in at least $1 verified gifts
+SELECT ref, verified_uses, location FROM kit_components WHERE status = 'candidate' AND verified_uses >= $1 ORDER BY ref;

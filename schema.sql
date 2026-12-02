@@ -447,6 +447,16 @@ CREATE SEQUENCE public.kit_proposals_id_seq
 ALTER SEQUENCE public.kit_proposals_id_seq OWNED BY public.kit_proposals.id;
 
 --
+-- Name: kit_uses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kit_uses (
+    build_id bigint NOT NULL,
+    ref text NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
 -- Name: published_gifts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -695,6 +705,13 @@ ALTER TABLE ONLY public.kit_proposals
     ADD CONSTRAINT kit_proposals_pkey PRIMARY KEY (id);
 
 --
+-- Name: kit_uses kit_uses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kit_uses
+    ADD CONSTRAINT kit_uses_pkey PRIMARY KEY (build_id, ref);
+
+--
 -- Name: published_gifts published_gifts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -793,6 +810,12 @@ CREATE INDEX kit_components_kind_status ON public.kit_components USING btree (ki
 --
 
 CREATE UNIQUE INDEX kit_proposals_attempt ON public.kit_proposals USING btree (attempt_id);
+
+--
+-- Name: kit_uses_ref; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kit_uses_ref ON public.kit_uses USING btree (ref);
 
 --
 -- Name: published_gifts_gift; Type: INDEX; Schema: public; Owner: -
@@ -928,6 +951,13 @@ ALTER TABLE ONLY public.jobs
 
 ALTER TABLE ONLY public.kit_proposals
     ADD CONSTRAINT kit_proposals_attempt_id_fkey FOREIGN KEY (attempt_id) REFERENCES public.author_attempts(id) ON DELETE CASCADE;
+
+--
+-- Name: kit_uses kit_uses_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kit_uses
+    ADD CONSTRAINT kit_uses_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 --
 -- Name: published_gifts published_gifts_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

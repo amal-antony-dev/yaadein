@@ -100,3 +100,17 @@ async def test_look_alikes_among_the_proposals_are_pointed_out(kitdir, database)
     ids = await C.propose(FakeModels())
     checks = [await database.fetchval("SELECT checks FROM kit_proposals WHERE id = $1", i) for i in ids]
     assert all("similar_proposal" in {c["rule"] for c in cs} for cs in checks)
+
+
+async def test_a_candidate_becomes_stable_only_after_enough_verified_uses(kitdir, database):
+    await attempt(database)
+    (pid,) = await C.propose(FakeModels())
+    ref = await C.approve(pid, models=FakeModels())
+    with pytest.raises(C.CuratorError, match="verified uses"):
+        await C.promote(ref, models=FakeModels())
+    assert await C.stable_ready() == []
+    await database.execute("UPDATE kit_components SET verified_uses = $2 WHERE ref = $1", ref, C.STABLE_USES)
+    assert [r["ref"] for r in await C.stable_ready()] == [ref]
+    await C.promote(ref, models=FakeModels())
+    assert kit.catalogue()[ref].status == "stable"
+    assert await database.fetchval("SELECT status FROM kit_components WHERE ref = $1", ref) == "stable"

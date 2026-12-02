@@ -5,6 +5,8 @@
     uv run python -m yaadein.curator show <id>          card, checks, closest kit component, screenshot paths
     uv run python -m yaadein.curator approve <id> [--name NAME] [--version-of kit:<kind>/<name>]
     uv run python -m yaadein.curator reject <id> [reason]
+    uv run python -m yaadein.curator stable             candidates with enough verified uses
+    uv run python -m yaadein.curator promote <ref>      a candidate becomes stable
 
 **Candidates:** Author attempts that passed with a judge score of at least MIN_SCORE; per component name, the best
 one (highest score, then a gift that passed verification, then the latest).
@@ -178,6 +180,30 @@ async def approve(pid: int, name: str | None = None, version_of: str | None = No
 def _header(c: KitComponent, row) -> str:
     return (f"// {c.ref}: {c.description}\n// Built by an Author (author_attempts {row['id']}, judge "
             f"{(row['judge'] or {}).get('score')}/5), approved into the kit by the curator.\n")
+
+
+STABLE_USES = 3          # verified gifts a candidate must have been used in before it may become stable
+
+
+async def stable_ready() -> list:
+    """Candidates used in enough verified gifts to become stable (we approve each: promote)."""
+    return await db.fetch(Q.stable_ready, STABLE_USES)
+
+
+async def promote(ref: str, models: retrieval.Embedders | None = None) -> None:
+    """A candidate becomes stable: its component.json says so, and the kit table follows."""
+    c = kit.catalogue().get(ref)
+    if c is None or c.status != "candidate":
+        raise CuratorError(f"{ref} isn't a candidate in the kit")
+    row = await db.fetchrow("SELECT verified_uses FROM kit_components WHERE ref = $1", ref)
+    if row is None or row["verified_uses"] < STABLE_USES:
+        raise CuratorError(f"{ref} has {row['verified_uses'] if row else 0} verified uses; {STABLE_USES} are needed")
+    kind, name = c.id.split(":", 1)[1].split("/")
+    path = KIT / kind / name / str(c.version) / "component.json"
+    path.write_text(kit.dump(c.model_copy(update={"status": "stable"})) + "\n")
+    kit.catalogue.cache_clear()
+    await retrieval.sync_seed(models)
+    retrieval.reset()
 
 
 async def reject(pid: int, reason: str | None = None) -> None:

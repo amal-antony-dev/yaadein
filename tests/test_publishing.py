@@ -46,7 +46,7 @@ def fake_player(tmp_path, monkeypatch):
 
 # ---- package ------------------------------------------------------------------------------------------------------
 
-async def test_the_package_step_stores_a_publish_ready_folder(scripted, fake_player):  # noqa: F811
+async def test_the_package_step_stores_a_publish_ready_folder(scripted, fake_player, database):  # noqa: F811
     scripted.state.texts.manifest["editables"].update(L.editables(L.Letter.model_validate(GOOD)))
     scripted.state.report = VerifyReport(ok=True, screenshots=["builds/1/screens/phone-scene1.png"])
     await PK.step(scripted)
@@ -56,6 +56,10 @@ async def test_the_package_step_stores_a_publish_ready_folder(scripted, fake_pla
     pub.check_gift(folder)                                                # the publisher accepts it as it is
     assert json.loads((folder / "report.json").read_text())["screenshots"] == ["builds/1/screens/phone-scene1.png"]
     assert (folder / "player" / "index.html").exists() and not (folder / "player" / "assets" / "app.js.map").exists()
+    used = {r["ref"] for r in await database.fetch("SELECT ref FROM kit_uses WHERE build_id = $1", scripted.build_id)}
+    assert {"kit:env/train_interior@1", "kit:prop/snack_packet@1", "kit:text/letter@1"} <= used
+    await PK.step(scripted)                                               # packaging again never counts twice
+    assert await database.fetchval("SELECT count(*) FROM kit_uses WHERE build_id = $1", scripted.build_id) == len(used)
 
 
 async def test_an_unverified_gift_isnt_packaged(scripted, fake_player):  # noqa: F811

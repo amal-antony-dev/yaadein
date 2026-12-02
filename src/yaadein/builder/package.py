@@ -60,4 +60,21 @@ async def step(ctx: StepContext) -> None:
     own = components_dir(ctx.build_id)
     if own.is_dir():                            # the gift's own components travel with it (the publisher checks them)
         await asyncio.to_thread(storage.put_tree, f"{pre}/components", own)
+    kit_refs = sorted(r for r in used_refs(script) if r.startswith("kit:"))
+    await db.execute(Q.record_kit_uses, ctx.build_id, kit_refs)     # a verified use of each (the curator's stable rule)
+    await db.execute(Q.refresh_kit_use_counts, kit_refs)
     ctx.state.package = pre
+
+
+def used_refs(script) -> set[str]:
+    """Every component a script uses: environments, props, effects, cue components and text styles, transitions,
+    music, the ending's style."""
+    refs = {script.ending.style} if script.ending else set()
+    if script.theme.music:
+        refs.add(script.theme.music.use)
+    for s in script.scenes:
+        refs |= {s.environment.use, *(p.use for p in s.props), *(e.use for e in s.effects)}
+        refs |= {x for c in s.timeline for x in (c.use, c.style) if x}
+        if s.next:
+            refs.add(s.next.use)
+    return refs

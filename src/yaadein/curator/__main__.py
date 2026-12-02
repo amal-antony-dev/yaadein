@@ -20,6 +20,9 @@ async def main(argv: list[str]) -> None:
     ap_.add_argument("id", type=int)
     ap_.add_argument("--name")
     ap_.add_argument("--version-of")
+    sub.add_parser("stable")
+    pr = sub.add_parser("promote")
+    pr.add_argument("ref")
     rj = sub.add_parser("reject")
     rj.add_argument("id", type=int)
     rj.add_argument("reason", nargs="?")
@@ -48,6 +51,13 @@ async def main(argv: list[str]) -> None:
                 print("screenshot:", path)
         elif a.cmd == "approve":
             print("approved:", await C.approve(a.id, a.name, a.version_of))
+        elif a.cmd == "stable":
+            rows = await C.stable_ready()
+            print("\n".join(f"{r['ref']}  ({r['verified_uses']} verified uses)" for r in rows)
+                  or f"no candidate has {C.STABLE_USES} verified uses yet")
+        elif a.cmd == "promote":
+            await C.promote(a.ref)
+            print("stable:", a.ref)
         elif a.cmd == "reject":
             await C.reject(a.id, a.reason)
             print("rejected")
