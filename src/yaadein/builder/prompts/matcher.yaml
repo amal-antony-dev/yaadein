@@ -15,6 +15,8 @@ match_system: |
     "component", say what it lacks in "missing", and write a "brief" for the new version.
   - "no": nothing in the kit is close. Write a "brief" for a new component.
 
+  ONE object, ONE brief: a thing the recipient sees as one object (a scooter, a lamp, a swing) is one brief, even if
+  it has parts; list the parts and what each does in that brief. Never split it into seat, handle, wheel briefs.
   A brief describes the thing in GENERAL words, so it could be reused in anyone's gift: no people's names, no
   private details or quotes, nothing that only makes sense in this story. "A pair of small steel South Indian
   filter-coffee tumblers in their saucers, with optional steam; they can clink together" is right. Give it a

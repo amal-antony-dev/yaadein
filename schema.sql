@@ -384,6 +384,31 @@ CREATE SEQUENCE public.jobs_id_seq
 ALTER SEQUENCE public.jobs_id_seq OWNED BY public.jobs.id;
 
 --
+-- Name: kit_components; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kit_components (
+    ref text NOT NULL,
+    id text NOT NULL,
+    version text NOT NULL,
+    kind text NOT NULL,
+    status text NOT NULL,
+    card text NOT NULL,
+    meta jsonb NOT NULL,
+    location text NOT NULL,
+    source jsonb DEFAULT '{}'::jsonb NOT NULL,
+    dense real[] NOT NULL,
+    sparse jsonb NOT NULL,
+    uses integer DEFAULT 0 NOT NULL,
+    verified_uses integer DEFAULT 0 NOT NULL,
+    judge_score real,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT kit_components_kind_check CHECK ((kind = ANY (ARRAY['env'::text, 'prop'::text, 'fx'::text, 'cam'::text, 'text'::text, 'transition'::text, 'music'::text]))),
+    CONSTRAINT kit_components_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'candidate'::text, 'stable'::text, 'deprecated'::text])))
+);
+
+--
 -- Name: published_gifts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -612,6 +637,13 @@ ALTER TABLE ONLY public.jobs
     ADD CONSTRAINT jobs_pkey PRIMARY KEY (id);
 
 --
+-- Name: kit_components kit_components_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kit_components
+    ADD CONSTRAINT kit_components_pkey PRIMARY KEY (ref);
+
+--
 -- Name: published_gifts published_gifts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -698,6 +730,12 @@ CREATE INDEX harness_events_stage_kind_at ON public.harness_events USING btree (
 --
 
 CREATE INDEX jobs_claimable ON public.jobs USING btree (kind, run_after) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]));
+
+--
+-- Name: kit_components_kind_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kit_components_kind_status ON public.kit_components USING btree (kind, status);
 
 --
 -- Name: published_gifts_gift; Type: INDEX; Schema: public; Owner: -

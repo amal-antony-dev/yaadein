@@ -14,6 +14,7 @@ With a kit of tens of components every card of the right kind is a candidate (fi
 retrieval + rerank matcher (M4) keeps the same interface.
 """
 
+import asyncio
 import json
 import logging
 import re
@@ -27,7 +28,7 @@ from yaadein.builder.design import GiftDesign, SceneDesign
 from yaadein.builder.orchestrator import BuildFailed, Made, Pause, StepContext, StepFailed, attempt
 from yaadein.builder.state import ComponentBrief, ComponentState, Issue
 from yaadein.concepts.brief import load_brief
-from yaadein.core import kit, llm
+from yaadein.core import harness, kit, llm
 from yaadein.core.config import settings
 from yaadein.core.db import pool as db
 from yaadein.core.prompts import load_prompts
@@ -69,8 +70,30 @@ class SceneMatch(BaseModel):
 # ---- the kit, as the matcher sees it ------------------------------------------------------------------------------
 
 def find_kit_candidates(kind: str) -> list[KitComponent]:
-    """Every usable kit component of this kind (M4 swaps this for retrieval + rerank, same interface)."""
+    """Every usable kit component of this kind (the fallback when there is no search index)."""
     return [c for c in kit.catalogue().values() if c.kind == kind and c.status in ("stable", "candidate")]
+
+
+async def candidates(scene: SceneDesign, style: str) -> dict[str, list[KitComponent]]:
+    """Per role, the kit components worth showing for this scene (M4): for each element, the top retrieved ones
+    (retrieval.Index.search), merged. Cameras are few: all of them. No index (the kit table isn't synced): all."""
+    from yaadein import retrieval
+    ix = await retrieval.index()
+    if ix is None:
+        harness.record("builder", "retrieval_unavailable", rule="no_index")
+        return {role: find_kit_candidates(KIND[role]) for role in ("setting", "object", "effect", "camera")}
+    cat = kit.catalogue()
+    out: dict[str, list[KitComponent]] = {"camera": find_kit_candidates("cam")}
+    for eid, role, what in elements(scene):
+        if role == "camera":
+            continue
+        hits = await asyncio.to_thread(ix.search, what, KIND[role], style)
+        found = [cat[h.ref] for h in hits if h.ref in cat]
+        out.setdefault(role, [])
+        out[role] += [c for c in found if c not in out[role]]
+    for role in ("setting", "object", "effect"):
+        out.setdefault(role, [])
+    return out
 
 
 def card(c: KitComponent) -> dict:
@@ -164,7 +187,28 @@ def match_issues(m: SceneMatch, scene: SceneDesign, names: list[str]) -> list[Is
                                       f"give it 'part_of_setting' instead of a new component")
             if v.verdict == "almost" and not v.missing:
                 add(p, "missing_unsaid", "say what the component lacks")
+    for head, group in _split_objects(m).items():
+        add("verdicts", "split_object", f"{', '.join(group)} look like parts of one {head}: one object the recipient "
+                                        f"sees as one thing is ONE brief (merge them, listing what it needs); if they "
+                                        f"really are separate objects, name them so")
     return issues
+
+
+GENERIC = {"low", "poly", "lowpoly", "small", "big", "large", "little", "warm", "soft", "glowing", "simple", "old",
+           "wooden", "golden", "the", "a"}
+SPLIT_AT = 3     # three or more briefs naming the same thing first: a scooter became seat, handlebars, front, basket
+
+
+def _split_objects(m: SceneMatch) -> dict[str, list[str]]:
+    """Briefs in one scene whose names start with the same (non-generic) word, SPLIT_AT or more of them."""
+    groups: dict[str, list[str]] = {}
+    for v in m.verdicts:
+        if v.brief is None:
+            continue
+        words = [w for w in v.brief.name.split("_") if w and w not in GENERIC]
+        if words:
+            groups.setdefault(words[0], []).append(v.brief.name)
+    return {h: g for h, g in groups.items() if len(g) >= SPLIT_AT}
 
 
 GENERIC = {"low", "poly", "small", "big", "soft", "the", "a", "of", "with", "and", "on", "in", "at"}
@@ -263,8 +307,11 @@ def _merge_near_duplicates(briefs: dict[str, ComponentBrief]) -> tuple[dict[str,
 
 # ---- the step -----------------------------------------------------------------------------------------------------
 
-def prompt(scene: SceneDesign, style: str, planned: dict[str, str] | None = None) -> tuple[str, str]:
-    cards = {role: [card(c) for c in find_kit_candidates(KIND[role])] for role in ("setting", "object", "effect", "camera")}
+def prompt(scene: SceneDesign, style: str, planned: dict[str, str] | None = None,
+           shown: dict[str, list[KitComponent]] | None = None) -> tuple[str, str]:
+    """shown: the components to show per role (candidates()); default: the whole kit."""
+    shown = shown or {role: find_kit_candidates(KIND[role]) for role in ("setting", "object", "effect", "camera")}
+    cards = {role: [card(c) for c in comps] for role, comps in shown.items()}
     listing = "\n".join(f"- {eid} ({role}){' [THE RECIPIENT TOUCHES THIS]' if eid == scene.interaction.target else ''}: "
                         f"{what}" for eid, role, what in elements(scene))
     user = P.render("match_user", elements=listing, style=style,
@@ -278,7 +325,7 @@ def prompt(scene: SceneDesign, style: str, planned: dict[str, str] | None = None
 async def match_scene(ctx: StepContext, index: int, scene: SceneDesign, style: str, names: list[str],
                       planned: dict[str, str] | None = None) -> SceneMatch:
     """planned: briefs from earlier scenes (name -> what), so the same thing keeps the same name and merges."""
-    system, user = prompt(scene, style, planned)
+    system, user = prompt(scene, style, planned, await candidates(scene, style))
     model = settings().matcher_model
     messages = [{"role": "user", "content": user}]
     last = {"raw": ""}
