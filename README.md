@@ -21,6 +21,10 @@ uv run python -m yaadein.deployer.worker              # publishing approved gift
 uv run pytest                                         # tests (browser tests need the player's npm packages + Playwright)
 ```
 
+The kit: `uv run python -m yaadein.curator propose|list|show <id>|approve <id> [--name N] [--version-of REF]|reject <id>`
+(Author components we approve into `library/kit`), `curator stable` / `promote <ref>` (candidates with enough
+verified uses).
+
 Builds that wait for a component we build by hand: `uv run python -m yaadein.builder.cli status <gift_id>`, then
 `cli done <build_id> <name> <ref>` and `cli resume <build_id>`. Evals (real models, fictional data only) are in
 `evals/runners/`; their results go to `evals/results/` (git-ignored).

@@ -19,9 +19,10 @@ The user hand-made an interactive 3D website for an important person's birthday,
 - **Hosting:** one platform deployment; each gift is published as files plus a DB record, not a deployment per gift. The **lock is checked on the server.**
 
 ## Next step
-The builder (M3a + the first M3b Author) is built; see DESIGN.md §4.3.2 and the results in `docs/reports/`.
-**Next: M4, retrieval and the layers around it** (Qdrant matching, curator and promotion, asset sourcer), then
-the Author for environments. Discuss the M4 design with the user first.
+The builder (M3a + first M3b) and M4 (kit as data, retrieval, curator, asset sourcer) are built: DESIGN.md §4.3.1–
+4.3.2, results and limits in `docs/reports/`. **Evals are paused** (see the report's §7 before resuming).
+Open with the user: the 17 curator proposals (approve/reject), then the next milestone (effects and environments
+by the Author, the Editor, the inspector, or M5). Discuss before building.
 
 ## Working with this user
 - Discuss and get a yes before large builds. They like being asked first.

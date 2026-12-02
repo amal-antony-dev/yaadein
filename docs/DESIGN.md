@@ -260,15 +260,30 @@ call is a harness signal.
   lives inside components (the Director only sets parameters); the seed kit has none, and adding an engine is a
   player change.
 
-#### 4.3.1 Matching: Qdrant + local models
-- **Postgres is the source of truth** for components (cards, versions, status, stats, file locations). **Qdrant**
-  holds the search index: a dense vector (meaning) and a sparse vector (keywords) per component card, plus filter
-  fields (kind, status, device rating, style). A job keeps Qdrant in sync; it can always be rebuilt from Postgres.
-  In development Qdrant runs in local mode (a folder, no server).
-- **Local models**, no API quota: an embedding model, a sparse (keyword) model, a small cross-encoder reranker.
-- **Pipeline:** filter → hybrid retrieve (~20) → rerank (~4) → **fit check** (a model reads those cards and decides
+#### 4.3.1 The kit as data, matching, curation, sourcing (built, M4: 2026-12-03)
+- **Postgres is the source of truth** for components (`kit_components`: card text, metadata, version, status,
+  location, source, stats, and the card's dense and sparse vectors). `python -m yaadein.retrieval sync` loads
+  `library/kit` into it (re-embedding only changed cards).
+- **The search index is Qdrant, in memory, built per process** from Postgres (no re-embedding): Qdrant's folder
+  mode allows one process at a time and we run several workers. A Qdrant server can replace it without other
+  changes. Filters: kind, status (stable, candidate), style.
+- **Local models** on the CPU through fastembed (files in `var/models`, nothing sent anywhere, no quota):
+  `bge-small-en-v1.5` (dense), `Qdrant/bm25` (sparse), `ms-marco-MiniLM-L-6-v2` (reranker).
+- **Pipeline:** per designed element: filter → dense and sparse search (20 each) → fused (reciprocal rank) →
+  reranked → the top 6 cards → **fit check** (the Matcher reads the cards shown for the scene's elements and decides
   strictly: fits with these parameters / almost, missing this / no). Reranking orders; the fit check decides, and
-  "no" is a valid answer that triggers building.
+  "no" is a valid answer that triggers building. Without an index the Matcher sees the whole kit.
+- **One object, one brief:** the Matcher's check flags three or more briefs in a scene that name the same thing
+  first (a scooter split into seat, handlebars, front).
+- **The curator** (`python -m yaadein.curator`): proposes the best Author attempt per component (judge 4+), with
+  findings for the reviewer (the gift's people named in it, long texts, a close kit component, look-alikes among
+  the proposals, not yet verified); **we approve or reject each one**. Approved: written into `library/kit` as a
+  *candidate* (or a new version of a kit component), synced, offered by retrieval. **Verified uses** are recorded
+  when a build is packaged (`kit_uses`); a candidate with 3+ can be promoted to *stable*, again by us.
+- **The asset sourcer** (`builder/sourcer.py`): before a prop's first attempt, code searches Poly Pizza with the
+  brief, the reranker picks the best-fitting titles, and up to 3 CC0 models are downloaded under the agreed rules
+  (triangle and size limits, meshopt, credits in `assets.json`); the Author may build around one with `<KitModel>`.
+  Optional: no key, no network or no fit means geometry as before.
 - **Learning:** pass rates feed the ranking; a fit that the verifier later contradicts is recorded as a lesson or a
   test.
 - With a small kit (tens of components), retrieval can simply return every card that passes the filters; the
@@ -279,7 +294,7 @@ call is a harness signal.
 |---|---|
 | M3a | **built**: Director, orchestrator, code verifier (headless play-through), letter reviewer (safety + faithfulness), a simple matcher, package, preview, publish job. No Editor role yet: repairs feed the validator's issues straight back |
 | M3b | **first version built**: Author (props and effects) with component tests in an isolated player build, a test studio and a vision judge; attempts recorded as training data. Still to come: environments by the Author, the Editor as its own role, the verifier's inspector |
-| M4 | matcher with Qdrant and reranker, curator, asset sourcer, the visual fit check |
+| M4 | **built** (§4.3.1): the kit as data, local retrieval + reranker for the Matcher, the curator with our approval, verified uses and promotion, the asset sourcer. Still to come: the visual fit check, pruning |
 | later | the orchestrator as an LLM supervisor, if the signals show fixed rules making bad calls |
 
 #### 4.3.2 As built (M3a + first M3b)
@@ -444,7 +459,7 @@ golden gifts.
 | **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | next |
 | **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | **built**, except the phone probe run (laptop: 57–60 fps everywhere; `docs/research/probes.md`) |
 | **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | **built** (M3a; M3b's first version: Author for props and effects). Results: `docs/reports/2026-12-02-builder.md` |
-| **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | after M3 |
+| **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | **built** except pruning and the visual fit check (§4.3.1). No components approved yet: 17 proposals await review |
 | **M5** | Variety measures, styles, polish; photos in gifts; languages (when models allow) | later |
 | **M6** | Private beta (paid models): real senders, operator review of every gift | later |
 
