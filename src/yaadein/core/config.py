@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     # runs on Gemini; the fallback is tried when the first can't produce a valid design within its repairs.
     director_model: str = "gemini-3.6-flash"
     director_fallback_model: str = "gemini-3.1-flash-lite"
+    # tried after those two when both are unavailable (availability first; Groq can't take ~10K-token calls)
+    director_extra_models: list[str] = ["gemini-3.5-flash-lite", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-3.5-flash"]
     matcher_model: str = "openai/gpt-oss-120b"     # one call per scene, ~2K tokens in: fits Groq's free limits; 20b was too inconsistent
     texts_checker_model: str = "openai/gpt-oss-120b"   # reviews the letter: faithful, safe, nothing left out (~3K tokens)
     # The Author (M3b) writes new components; the judge looks at their renders. Tried in order, the next one when a

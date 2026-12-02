@@ -86,7 +86,15 @@ async def main() -> None:
             await conn.execute(Q.set_gift_stage, gift_id, "building")
             build = await O.start(conn, gift_id, row["id"])
         print(f"gift {gift_id} build {build['id']}: \"{concept.title}\" ({len(concept.scenes)} scenes)", flush=True)
-        status = await O.run(build["id"])
+        status = None
+        for tries in range(6):            # like the job queue: a model or network outage -> run again, it resumes
+            try:
+                status = await O.run(build["id"])
+                break
+            except Exception as e:        # noqa: BLE001
+                print(f"run {tries + 1} stopped ({type(e).__name__}: {str(e)[:160]}); resuming in 60s", flush=True)
+                await db.execute("UPDATE builds SET locked_by = NULL, locked_until = NULL WHERE id = $1", build["id"])
+                await asyncio.sleep(60)
         final = await db.fetchrow(Q.get_build, build["id"])
         steps = await db.fetch("SELECT step, key, attempt, ok, model, tokens, seconds, issues FROM build_steps "
                                "WHERE build_id = $1 ORDER BY id", build["id"])

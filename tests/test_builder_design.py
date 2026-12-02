@@ -192,3 +192,16 @@ def test_glued_palette_colours_are_separated_by_code():
     design = D.GiftDesign.model_validate(d)
     assert design.theme.palette == ["#1c252a", "#d9825b", "#5e9ca0", "#f4e3c8", "#fff8ed"]
     assert rules(d) == []
+
+
+async def test_when_the_director_models_are_unavailable_other_models_stand_in(build, monkeypatch):
+    calls = []
+
+    async def model(model, *a, **k):
+        calls.append(model)
+        if model in ("gemini-3.6-flash", "gemini-3.1-flash-lite"):
+            raise llm_client.LLMBusy("overloaded")
+        return llm_client.LLMResult(raw=json.dumps(valid_design()), seconds=0.1, tokens=10)
+    monkeypatch.setattr(llm_client, "complete_json", model)
+    design = await D.design_gift(build, BRIEF, CONCEPT, "both", None)
+    assert len(design.scenes) == len(CONCEPT.scenes) and calls[2] == "gemini-3.5-flash-lite"

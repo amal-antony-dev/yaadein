@@ -25,7 +25,8 @@ WAIT = 180.0   # background work can wait for rate-limit room
 
 
 def models() -> list[str]:
-    return [m for m in (settings().director_model, settings().director_fallback_model) if m]
+    s = settings()
+    return list(dict.fromkeys(m for m in (s.director_model, s.director_fallback_model, *s.director_extra_models) if m))
 
 
 def schema_issues(e: ValidationError, where: str) -> list[Issue]:
@@ -38,7 +39,11 @@ async def ask(ctx: StepContext, step: str, key: str, system: str, user: str, sch
     """The Director's answer as a validated `schema` object that passes `check`. Each attempt is recorded under
     build_steps key "<key>:<model>" (just "<model>" when key is empty)."""
     last: StepFailed | llm.LLMError | None = None
+    s = settings()
     for model in models():
+        # the extra models stand in only for UNAVAILABLE ones: if a model tried and failed the checks, stop there
+        if isinstance(last, StepFailed) and model not in (s.director_model, s.director_fallback_model):
+            break
         messages = [{"role": "user", "content": user}]
         reply = {"raw": ""}
 

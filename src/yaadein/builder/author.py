@@ -43,9 +43,10 @@ from yaadein.core.schemas.scene import KitComponent, Manifest, Script
 log = logging.getLogger(__name__)
 P = load_prompts(Path(__file__).parent / "prompts" / "author.yaml")
 KINDS = ("prop", "fx")
-MAX_ATTEMPTS = 3
+MAX_ATTEMPTS = 4
 MAX_CODE = 12_000
-MAX_TOKENS = 4500
+MAX_TOKENS = 4500           # Groq: its 8K tokens/minute must hold the prompt and the reply
+GEMINI_MAX_TOKENS = 12_000  # Gemini has room: a long component must not be cut off mid-JSON
 WAIT = 180.0
 STYLES = ["low_poly", "toon", "pastel"]
 ROLES = "base, floor, wall, accent, text, wood, fabric, metal, glass, plant, light"
@@ -204,8 +205,9 @@ async def _call(models: list[str], system: str, messages: list[dict], schema, ma
             if model in _broken:              # refused this kind of request before (e.g. no vision, a schema)
                 continue
             try:
+                cap = max(max_tokens, GEMINI_MAX_TOKENS) if model.startswith("gemini") and max_tokens == MAX_TOKENS else max_tokens
                 return model, await llm.complete_json(model, system, messages, schema, temperature=temperature,
-                                                      max_wait=wait, max_tokens=max_tokens)
+                                                      max_wait=wait, max_tokens=cap)
             except llm.LLMBusy as e:          # no room now / overloaded: the next one
                 last = e
             except llm.LLMError as e:         # refused or broken for this request: don't try it again
@@ -252,8 +254,14 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
         try:
             out = AuthorOut.model_validate_json(r.raw)
         except ValidationError as e:
-            issues = [Issue(path=name, rule="schema", message=f"{'.'.join(map(str, x['loc']))}: {x['msg']}")
-                      for x in e.errors()[:5]]
+            if "EOF while parsing" in str(e):   # the reply was cut off: say why, so the next one is shorter
+                issues = [Issue(path=name, rule="cut_off", message=(
+                    f"your reply was cut off after {len(r.raw)} characters, so nothing could be built: write a much "
+                    f"shorter component (under {MAX_CODE} characters of code: fewer meshes, use loops/maps instead "
+                    f"of repeating JSX, no long comments)"))]
+            else:
+                issues = [Issue(path=name, rule="schema", message=f"{'.'.join(map(str, x['loc']))}: {x['msg']}")
+                          for x in e.errors()[:5]]
         if out is not None:
             issues = code_issues(out, brief, kind)
         if out is not None and not issues:
