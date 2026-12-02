@@ -1,0 +1,456 @@
+{
+ "note": "FICTIONAL concepts generated for the fictional zoya-meher brief (evals/briefs) by the concept stage on 2026-12-02 (plan strategy). Fixed inputs for builder evals.",
+ "brief": "zoya-meher",
+ "target": "both",
+ "vibe": null,
+ "concepts": [
+  {
+   "title": "Chai Pe Charcha: A Verandah Walk",
+   "structure": "journey",
+   "emotional_core": "The recipient should feel deeply seen, safe, and understood—knowing that their silence is met with presence, not judgment.",
+   "logline": "A birthday walk through a warm, starlit verandah where a single cup of chai unlocks a lifetime of being heard.",
+   "art_style": "A cozy, low-poly night verandah with soft, warm lighting. The aesthetic is intimate and grounded, using a dreamy pastel blue for the night sky and warm amber glows. The scene is stylized rather than realistic, making it performant on mobile devices.",
+   "palette": [
+    "#1A2C42 (Deep Night Blue)",
+    "#FFD700 (Warm Chai Amber)",
+    "#E1E8ED (Soft Paper White)",
+    "#8A9A5B (Mango Green)"
+   ],
+   "music_mood": "Soft, acoustic lo-fi or a gentle sitar and piano duet that feels like a quiet room; calm, warm, and unhurried.",
+   "scenes": [
+    {
+     "title": "The Verandah",
+     "what_happens": "The camera starts on a dim, cozy verandah at night. A warm lantern hangs by the railing. The recipient is invited to tap the lantern to start, which triggers a soft chime and the stars begin to twinkle more brightly.",
+     "interaction": "Tap the glowing lantern to begin the journey. A gentle voice note (optional) or text invites them to turn right.",
+     "uses_answers": [],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Happy Birthday, Mehu",
+      "Walk with me for a moment..."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "A cozy, low-poly verandah interior with a wooden floor and a low-poly railing.",
+       "capability": "room_interior",
+       "status": "green",
+       "note": "Set as a dim, warm space with a warm lamp in the corner.",
+       "alternative": "Use a simple 2D particle effect for the stars instead of a 3D skybox."
+      },
+      {
+       "element": "A starry night sky visible through the verandah opening, with a full moon.",
+       "capability": "night_sky",
+       "status": "green",
+       "note": "The stars should be subtle and twinkling gently.",
+       "alternative": "Use a static background of stars if the 3D sky is too heavy."
+      }
+     ]
+    },
+    {
+     "title": "The First Bite",
+     "what_happens": "The camera moves along the verandah path to a small wooden stool. On the stool sits a low-poly jar of mango pickle and a bowl of mangoes. As the recipient approaches, a small, floating text appears: 'First thing? Mango pickle?' Tapping the pickle jar reveals a small, stylized mango and a burst of 'ha' particles, representing the laughter.",
+     "interaction": "Swipe/tap the mango pickle jar to reveal a small, stylized mango and a burst of 'ha' particles.",
+     "uses_answers": [
+      1,
+      2
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "First thing? 'Mango pickle?'",
+      "\"Got laughed at, then she offered mangoes.\""
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "A low-poly jar of mango pickle and a small bowl of fresh mangoes on a wooden stool.",
+       "capability": "everyday_props",
+       "status": "green",
+       "note": "The pickle jar should be slightly glowing to draw attention as the focal point of the scene.",
+       "alternative": "Use a simple 2D polaroid sprite if the 3D jar is too complex."
+      },
+      {
+       "element": "A small, handwritten-style text bubble that appears: 'First thing? Mango pickle?'",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "This text should appear in a soft, friendly font.",
+       "alternative": "Use a simple text fade-in instead of 3D text."
+      }
+     ]
+    },
+    {
+     "title": "The Chai",
+     "what_happens": "The camera moves to a small, low-poly table with a steaming cup of chai. As the recipient brings their finger to the screen, the steam swirls and the glow around the cup intensifies. A text bubble appears: 'Chai pe charcha?' This is the peak of the journey, representing the moment of being truly heard. The scene pauses for a moment, allowing the recipient to absorb the feeling.",
+     "interaction": "Hold their finger on the steaming cup of chai to 'stir' the warmth, triggering the signature moment.",
+     "uses_answers": [
+      4,
+      6
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "You didn't say a word.",
+      "She just listened. Nodded. Stared.",
+      "Then she said: 'Chai pe charcha?'"
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "A steaming cup of chai on a small table, with a soft, pulsing glow around it.",
+       "capability": "glow_bloom",
+       "status": "yellow",
+       "note": "The steam should be a simple particle system, and the glow should be a soft, radial gradient.",
+       "alternative": "Use a simple 2D glow effect instead of 3D bloom."
+      },
+      {
+       "element": "A handwritten-style text bubble that appears: 'Chai pe charcha?'",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "This text should be the most prominent element in the scene, with a gentle, inviting font.",
+       "alternative": "Use a simple text fade-in instead of 3D text."
+      }
+     ]
+    },
+    {
+     "title": "The Listener",
+     "what_happens": "The camera moves to the verandah railing, where a low-poly jasmine plant sits. As the recipient taps the flowers, they release into the air and float upward, representing the peace and understanding that Mehu brings. A small, stylized letter appears on the floor, reading: 'She is a great listener.'",
+     "interaction": "Tap the jasmine flowers to release them into the air, transitioning to the final scene.",
+     "uses_answers": [
+      5,
+      6
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "She is a great listener.",
+      "Even when you don't say a word."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "A low-poly potted jasmine plant on the verandah railing, with white flowers that slowly open and release into the air.",
+       "capability": "growth_reveal",
+       "status": "green",
+       "note": "The flowers should be simple, with a soft, glowing center.",
+       "alternative": "Use a simple 2D flower sprite if the 3D flowers are too heavy."
+      },
+      {
+       "element": "A small, stylized letter that appears on the floor, reading: 'She is a great listener.'",
+       "capability": "long_letter",
+       "status": "green",
+       "note": "This letter should be simple, with a clean, elegant font.",
+       "alternative": "Use a simple text fade-in instead of 3D text."
+      }
+     ]
+    },
+    {
+     "title": "The Wish",
+     "what_happens": "The camera pulls back to show the entire verandah, with the jasmine flowers floating into the night sky. As the recipient taps the lantern, a gentle burst of soft, glowing particles (hearts or stars) floats upward, and a final, 3D text appears in the sky: 'Happy Birthday, Mehu.' The scene fades out with a warm, gentle glow.",
+     "interaction": "Tap the lantern to send a final, warm message, ending the journey.",
+     "uses_answers": [],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Happy Birthday, Mehu.",
+      "Forever your chai partner."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "A gentle burst of soft, glowing particles (hearts or stars) that float upward into the night sky.",
+       "capability": "particles",
+       "status": "green",
+       "note": "The particles should be simple and light, not overwhelming.",
+       "alternative": "Use a simple 2D heart particle effect instead of 3D particles."
+      },
+      {
+       "element": "A final, 3D text that appears in the sky: 'Happy Birthday, Mehu.'",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "The text should be elegant and glowing, with a soft, warm color.",
+       "alternative": "Use a simple text fade-in instead of 3D text."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "The Unspoken Word",
+   "structure": "explore",
+   "emotional_core": "The quiet, uncluttered feeling that someone is right there with you, listening without needing a single word.",
+   "logline": "Explore the corner of your shared room, from your absurd first chat to the moment she just listened.",
+   "art_style": "dreamy_pastel",
+   "palette": [
+    "#FFF5E1",
+    "#E0CBE3",
+    "#A5CABF",
+    "#6B7A8F",
+    "#5D574D"
+   ],
+   "music_mood": "A slow, warm, solo acoustic guitar track that swells gently during the signature moment, then softens into a lullaby-like quietness.",
+   "scenes": [
+    {
+     "title": "When Words Failed",
+     "what_happens": "The camera is positioned just behind Zoya, who is looking at Mehu. As the recipient taps the chair, the camera slowly cranes closer to the two figures. Time seems to freeze, the dust motes in the air slow down. The interaction triggers a soft, low hum. Text appears as a simple overlay.",
+     "interaction": "Tap the wooden chair to approach it. Tap the glowing eyes of the silhouette to trigger the memory.",
+     "uses_answers": [
+      5,
+      6
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "You had nothing to say.",
+      "But she just looked at you.",
+      "Nodding. Waiting. Listening."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "Cozy, slightly dim verandah area with a ceiling fan above",
+       "capability": "room_interior",
+       "status": "green",
+       "note": "Set the foundational stage",
+       "alternative": "None needed, fully green"
+      },
+      {
+       "element": "A simple, slightly worn wooden chair",
+       "capability": "low_poly",
+       "status": "green",
+       "note": "The anchor object for the memory",
+       "alternative": "None needed, fully green"
+      },
+      {
+       "element": "A figure wearing oversized headphones, staring blankly into the mid-air distance",
+       "capability": "stylised_people",
+       "status": "yellow",
+       "note": "Represents Zoya's state of words failing",
+       "alternative": "None needed, fully green"
+      },
+      {
+       "element": "A figure sitting cross-legged on the floor, leaning slightly forward, nodding slowly",
+       "capability": "stylised_people",
+       "status": "yellow",
+       "note": "Represents Mehu's active, silent listening",
+       "alternative": "None needed, fully green"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "The Lamp That Knows Your Name",
+   "structure": "grows",
+   "emotional_core": "The feeling of being completely seen and accepted in absolute silence.",
+   "logline": "A single lamp in a dark room slowly blooms from a dim, quirky flicker to a blazing, golden light, guided by Zoya's memories of Mehu.",
+   "art_style": "A warm, intimate cinematic low-poly style. The scene is primarily a cozy, dimly lit room interior at night. The visual language is defined by a single, glowing lamp that acts as the light source and emotional anchor. The environment is dark, textured with deep shadow, punctuated only by the warm, pulsing, amber-yellow glow of the lamp. As the gift progresses, the light doesn't just shift in color; it expands. Particles of soft, golden dust or tiny 'sparks' float around the light source. When the lamp moves from 'pickle' to 'chai' to 'presence', it grows physically larger in brightness and casts a gentle, blooming halo that gently pushes back the darkness. The room is simple: a wooden chair, a small table, maybe a window looking out to a night sky, but the focus remains tight on the lamp, the floating particles, and the text.",
+   "palette": [
+    "#0a0a0f (Deep Night)",
+    "#2b2b36 (Soft Shadow)",
+    "#f5a623 (Warm Amber/Mango)",
+    "#ffb199 (Fading Sunset)",
+    "#ff6f61 (Warm Coral/Pickle)",
+    "#fffbe6 (Glowing Core)"
+   ],
+   "music_mood": "Minimal ambient. A single, warm piano note that echoes and sustains. As the scenes progress, the volume and warmth of the music gently build, transitioning from subtle plucks to a fuller, humming, cozy warmth by the final reveal. No percussion. Just a gentle, swelling hug through sound.",
+   "scenes": [
+    {
+     "title": "The First Light",
+     "what_happens": "The screen is dark. The user taps or swipes up. A jar of pickles on a table in the center of the room begins to glow with a faint, flickering amber light. Reddish particles drift up from it. The words \u0000Mango pickle?\u0000 appear as large 3D text in the dark above the jar, representing the very first thing Zoya said to Mehu when they met. The light is dim, like a nightlight.",
+     "interaction": "Swipe up, or tap the dark room, to turn on the lamp.",
+     "uses_answers": [
+      1,
+      2
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\u0000Mango pickle?\u0000",
+      "First thing I ever said to you."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "A simple, low-poly jar of mango pickles placed on a wooden table at the center of a dark room. The room is barely visible, just the outline of a chair and a small window in the background.",
+       "capability": "indian_specifics",
+       "status": "yellow",
+       "note": "The physical anchor for the spark of the memory.",
+       "alternative": "Use a dense 2D sprite overlay for the mango to avoid complex 3D modeling if polygon count is an issue on low-end phones."
+      },
+      {
+       "element": "The words \u0000Mango pickle?\u0000 float in the dark space above the jar, glowing faintly.",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "The sender's exact words from the moment they met.",
+       "alternative": "Expand the text using a massive CSS fade-in sequence that scales up to fill the screen before snapping back to normal size."
+      },
+      {
+       "element": "Tiny, reddish-pink glinting particles drift gently upwards from the jar, representing the burst of laughter.",
+       "capability": "particles",
+       "status": "green",
+       "note": "A subtle, playful movement to break the stillness.",
+       "alternative": "If sprite performance is poor, use a simple camera shake effect to convey the laughter."
+      },
+      {
+       "element": "A warm, dim, flickering amber light emanates from the jar. It is gentle, like a nightlight.",
+       "capability": "glow_bloom",
+       "status": "yellow",
+       "note": "The starting state of the lamp. It must feel like it could go out at any moment, fragile but steady.",
+       "alternative": "Trigger on a simple 'next' tap rather than a complex hold gesture."
+      }
+     ]
+    },
+    {
+     "title": "The Warmth",
+     "what_happens": "The scene transitions. The pickles are gone. In their place, a steaming tumbler of chai sits on the table. The light shifts from amber to a warmer, richer orange. The words \u0000Chai pe charcha?\u0000 appear in the center of the room, glowing. A thin trail of white mist rises from the chai. The scene feels cozier, the dark edges of the room receding slightly.",
+     "interaction": "Swipe up, or tap the glowing jar, to pour the chai.",
+     "uses_answers": [
+      3,
+      4
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "\u0000Chai pe charcha?\u0000",
+      "You made me feel like I could tell you anything."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "The jar on the table gently moves aside, or is replaced by a small, traditional tumbler of steaming chai.",
+       "capability": "indian_specifics",
+       "status": "yellow",
+       "note": "The chai is the physical anchor for the deepening conversation.",
+       "alternative": "Use a simple 3D cup model with a transparent material to simulate the liquid, rather than a full particle system for the steam."
+      },
+      {
+       "element": "The question \u0000Chai pe charcha?\u0000 appears word-by-word in a soft, glowing font, as if being spoken.",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "The exact phrase Mehu used to open the door to that night.",
+       "alternative": "Use a simple 3D text cursor that types out the words."
+      },
+      {
+       "element": "A trail of soft, white, swirling mist rises from the chai, coiling gently in the warm air.",
+       "capability": "particles",
+       "status": "green",
+       "note": "The visual representation of the late-night talk.",
+       "alternative": "Increase the number of particles in the scene to represent the steam, ensuring they are low-resolution sprites."
+      },
+      {
+       "element": "The light shifts from the dim amber of the pickle to a richer, warmer, orange-glow. It pulses gently, like a heartbeat.",
+       "capability": "glow_bloom",
+       "status": "yellow",
+       "note": "The lamp is growing brighter, reflecting the deepening connection.",
+       "alternative": "Instead of animating the light color, use a 2D canvas overlay that shifts the color of the entire scene."
+      },
+      {
+       "element": "The word \u0000Laughter\u0000 fades in and out subtly in the corner, a nod to the memory of being laughed at before the chai.",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "Connecting the first memory to the second.",
+       "alternative": "Remove the animation and instead have the text dissolve into the background, replaced by the next prompt."
+      }
+     ]
+    },
+    {
+     "title": "The Presence",
+     "what_happens": "The chai is gone. The room is suddenly filled with a brilliant, golden light. The glow is intense, but warm, not blinding. The words \u0000I didn't speak. You kept eye contact.\u0000 appear in the center of the room, bathed in the light. A small, low-poly silhouette of a person (Meher) sits in a chair in the corner, facing the center, listening. The light represents her silent, attentive presence.",
+     "interaction": "Tap and hold the screen for 2 seconds, or slowly drag upwards to 'awaken' the light.",
+     "uses_answers": [
+      6
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "You listened.",
+      "You nodded.",
+      "You just stared.",
+      "I didn't speak. You kept eye contact."
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "The light reaches full brightness. It is a solid, steady, brilliant gold.",
+       "capability": "glow_bloom",
+       "status": "yellow",
+       "note": "The peak of the memory. It is no longer flickering. It is constant, reliable, and warm.",
+       "alternative": "Use a full-screen 2D overlay with a subtle parallax effect to simulate the 'presence' of the eye, avoiding the need for a complex 3D object."
+      },
+      {
+       "element": "A thousand tiny, golden particles swirl around the light source, creating a dense, beautiful, glowing sphere.",
+       "capability": "particles",
+       "status": "green",
+       "note": "The visual representation of a listener who is fully present, silent, and attentive.",
+       "alternative": "Use a slow, steady particle system that emits a constant, gentle stream of golden dust."
+      },
+      {
+       "element": "The light source physically expands, filling the entire floor with a soft, warm glow.",
+       "capability": "growth_reveal",
+       "status": "yellow",
+       "note": "The absence. The way she simply stared and nodded. The most powerful silence.",
+       "alternative": "Use a simple 3D cube with a soft, glowing material that scales up in a choreographed sequence, or a Lottie animation that fills the screen with a warm gradient."
+      },
+      {
+       "element": "The text \u0000I didn\u0000t speak. You kept eye contact.\u0000 appears in the center, bathed in the golden light.",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "The sender's exact words from the memory of silence.",
+       "alternative": "Use a simple 3D text model that is extruded and has a glowing material."
+      },
+      {
+       "element": "In the corner of the room, on the wall, a simple, faceless silhouette of a person sits in a chair, back to the light, facing the center.",
+       "capability": "stylised_people",
+       "status": "yellow",
+       "note": "Meher, the listener, present in the space.",
+       "alternative": "Use a subtle camera zoom-out that reveals a framed photo or a simple icon of an eye in the corner of the room."
+      }
+     ]
+    },
+    {
+     "title": "The Night",
+     "what_happens": "The lamp gently dims back to a soft, cozy amber. The camera slowly pans to a window in the room, looking out onto a calm night sky. The words \u0000Happy Birthday, Mehu.\u0000 appear in the center of the room, glowing softly in the lamp light. A single, bright, white shooting star crosses the window. The scene is peaceful, warm, and final.",
+     "interaction": "Swipe left to look at the window, or tap the window to blow out the lamp (it gently reignites itself).",
+     "uses_answers": [
+      0,
+      5
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Happy Birthday, Mehu.",
+      "Thank you for listening.",
+      "Always."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "The lamp gently dims back to a soft, cozy amber. The camera slowly pans to a window in the room, looking out onto a calm night sky.",
+       "capability": "night_sky",
+       "status": "green",
+       "note": "The return to the present, the warmth of the gift.",
+       "alternative": "Use a 2D canvas overlay for the starry sky to avoid 3D rendering overhead for the stars."
+      },
+      {
+       "element": "The words \u0000Happy Birthday, Mehu.\u0000 appear in the center of the room, glowing softly in the lamp light.",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "The greeting. Simple, warm, direct.",
+       "alternative": "Use a simple 3D text model that is extruded and has a glowing material."
+      },
+      {
+       "element": "A single, bright, white shooting star crosses the window, leaving a faint trail.",
+       "capability": "glow_bloom",
+       "status": "yellow",
+       "note": "A final, gentle touch of wonder.",
+       "alternative": "Use a 2D overlay that pulses with a soft, golden gradient."
+      },
+      {
+       "element": "A few subtle, golden petals or sparkles drift down from the top of the screen, very slowly.",
+       "capability": "particles",
+       "status": "green",
+       "note": "A final, gentle touch of warmth.",
+       "alternative": "Use a simple Lottie animation of a heart that fades in and out."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "clean": [
+  false,
+  false,
+  false
+ ]
+}

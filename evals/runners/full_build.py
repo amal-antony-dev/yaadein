@@ -44,6 +44,8 @@ async def concepts_for(persona: str, brief) -> dict:
     async for slot, result in generator.generate_round(brief, "both", None, [0, 1, 2], strategy="plan"):
         if not isinstance(result, Exception):
             cards.append((slot, result))
+    if not cards:                                 # never keep an empty set as a fixed input
+        raise SystemExit(f"no concepts for {persona} (the concept models were unavailable); nothing saved")
     cards.sort(key=lambda c: (not c[1].clean, c[0]))
     data = {"note": f"FICTIONAL concepts generated for the fictional {persona} brief (evals/briefs) by the concept "
                     f"stage on {datetime.now():%Y-%m-%d} (plan strategy). Fixed inputs for builder evals.",
