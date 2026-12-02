@@ -40,7 +40,7 @@ async def database():
     await _ensure_database()
     await db.open_pool(TEST_DSN)
     async with db.acquire() as conn:
-        await conn.execute("TRUNCATE gifts, idempotency_keys, published_gifts, kit_components CASCADE")
+        await conn.execute("TRUNCATE gifts, idempotency_keys, published_gifts, kit_components, author_attempts CASCADE")
     yield db
     await db.close_pool()
 

@@ -1,0 +1,102 @@
+"""The curator (M4), on a temporary copy of the kit with the fake embedder: the best passing attempt per component
+becomes one proposal with findings for the reviewer; approving writes it into the kit as a candidate the Matcher
+can retrieve; names can't collide; a near-copy can become a new version of a kit component; rejecting works."""
+
+import shutil
+
+import pytest
+
+from yaadein import curator as C
+from yaadein import retrieval as R
+from yaadein.core import kit
+from yaadein.core.config import ROOT
+from test_builder_author import CODE, reply
+from test_retrieval import FakeModels
+
+
+@pytest.fixture
+async def kitdir(database, tmp_path, monkeypatch):
+    k = tmp_path / "kit"
+    shutil.copytree(ROOT / "library" / "kit", k)
+    monkeypatch.setattr(C, "KIT", k)
+    monkeypatch.setattr(kit, "KIT_DIR", k)
+    kit.catalogue.cache_clear()
+    R.reset()
+    await R.sync_seed(FakeModels())
+    yield k
+    kit.catalogue.cache_clear()
+    R.reset()
+
+
+async def attempt(database, name="paper_lantern_prop", score=4, code=CODE, build_id=None) -> int:
+    out = reply(code=code)
+    meta = {k: v for k, v in out.items() if k != "code"}
+    return await database.fetchval(
+        "INSERT INTO author_attempts (build_id, component, kind, attempt, brief, model, meta, code, screenshots, judge, "
+        "passed) VALUES ($1, $2, 'prop', 1, '{}', 'fake', $3, $4, '[]', $5, true) RETURNING id",
+        build_id, name, meta, code, {"model": "fake", "score": score, "problems": [], "looks_like_brief": True})
+
+
+async def test_the_best_attempt_per_component_becomes_one_proposal(kitdir, database):
+    await attempt(database, score=4)
+    best = await attempt(database, name="low_poly_paper_lantern", score=5)
+    await attempt(database, name="something_rough", score=3)                 # below the bar: not a candidate
+    ids = await C.propose(FakeModels())
+    rows = [await database.fetchrow("SELECT * FROM kit_proposals WHERE id = $1", i) for i in ids]
+    assert [(r["name"], r["attempt_id"]) for r in rows] == [("paper_lantern", best)]
+    assert {c["rule"] for c in rows[0]["checks"]} >= {"unverified"}
+    assert await C.propose(FakeModels()) == []                                # nothing new the second time
+
+
+def test_personal_content_and_long_texts_are_pointed_out():
+    code = CODE.replace("export default", 'const NOTE = "Happy birthday Kavu, my love, you are my whole world";\nexport default')
+    rules = [f.rule for f in C.personal_findings(code, "a lantern", ["Rohan", "Kavu"])]
+    assert rules == ["personal_name", "long_text"]
+    assert C.personal_findings(CODE, "a lantern", ["Kavuncu"]) == []
+
+
+async def test_approving_puts_it_in_the_kit_where_the_matcher_can_find_it(kitdir, database):
+    await attempt(database)
+    (pid,) = await C.propose(FakeModels())
+    ref = await C.approve(pid, models=FakeModels())
+    assert ref == "kit:prop/paper_lantern@1"
+    c = kit.catalogue()[ref]
+    assert c.status == "candidate" and c.animations == ["light_up"]
+    assert (kitdir / "prop" / "paper_lantern" / "1" / "index.tsx").read_text().startswith("// kit:prop/paper_lantern@1")
+    row = await database.fetchrow("SELECT status, source FROM kit_components WHERE ref = $1", ref)
+    assert row["status"] == "candidate" and row["source"]["proposal"] == pid
+    ix = await R.index(FakeModels())
+    assert ix.search("a small paper lantern that lights up", "prop", "low_poly")[0].ref == ref
+    with pytest.raises(C.CuratorError, match="isn't pending"):
+        await C.approve(pid, models=FakeModels())
+
+
+async def test_names_never_collide_and_a_near_copy_can_be_a_new_version(kitdir, database):
+    await attempt(database, name="snack_packet")
+    (pid,) = await C.propose(FakeModels())
+    with pytest.raises(C.CuratorError, match="already exists"):
+        await C.approve(pid, models=FakeModels())
+    ref = await C.approve(pid, version_of="kit:prop/snack_packet", models=FakeModels())
+    assert ref == "kit:prop/snack_packet@2" and "kit:prop/snack_packet@1" in kit.catalogue()
+
+
+async def test_rejecting(kitdir, database):
+    await attempt(database)
+    (pid,) = await C.propose(FakeModels())
+    await C.reject(pid, "looks like a bag")
+    assert (await database.fetchrow("SELECT status, note FROM kit_proposals WHERE id = $1", pid))["note"] == "looks like a bag"
+    with pytest.raises(C.CuratorError):
+        await C.reject(pid)
+
+
+def test_kit_names_drop_style_and_kind_words():
+    assert C.clean_name("low_poly_paper_lantern_prop") == "paper_lantern"
+    assert C.clean_name("soft_light_beams_fx") == "soft_light_beams"
+
+
+async def test_look_alikes_among_the_proposals_are_pointed_out(kitdir, database):
+    await attempt(database, name="paper_lantern_prop")
+    await attempt(database, name="warm_paper_lantern")
+    ids = await C.propose(FakeModels())
+    checks = [await database.fetchval("SELECT checks FROM kit_proposals WHERE id = $1", i) for i in ids]
+    assert all("similar_proposal" in {c["rule"] for c in cs} for cs in checks)

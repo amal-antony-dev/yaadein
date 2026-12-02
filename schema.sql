@@ -409,6 +409,44 @@ CREATE TABLE public.kit_components (
 );
 
 --
+-- Name: kit_proposals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kit_proposals (
+    id bigint NOT NULL,
+    attempt_id bigint NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL,
+    card text NOT NULL,
+    checks jsonb DEFAULT '[]'::jsonb NOT NULL,
+    similar_to text,
+    similarity real,
+    status text DEFAULT 'pending'::text NOT NULL,
+    decided_ref text,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_at timestamp with time zone,
+    CONSTRAINT kit_proposals_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
+);
+
+--
+-- Name: kit_proposals_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.kit_proposals_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: kit_proposals_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.kit_proposals_id_seq OWNED BY public.kit_proposals.id;
+
+--
 -- Name: published_gifts; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -547,6 +585,12 @@ ALTER TABLE ONLY public.harness_events ALTER COLUMN id SET DEFAULT nextval('publ
 ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id_seq'::regclass);
 
 --
+-- Name: kit_proposals id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kit_proposals ALTER COLUMN id SET DEFAULT nextval('public.kit_proposals_id_seq'::regclass);
+
+--
 -- Name: unlock_attempts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -644,6 +688,13 @@ ALTER TABLE ONLY public.kit_components
     ADD CONSTRAINT kit_components_pkey PRIMARY KEY (ref);
 
 --
+-- Name: kit_proposals kit_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kit_proposals
+    ADD CONSTRAINT kit_proposals_pkey PRIMARY KEY (id);
+
+--
 -- Name: published_gifts published_gifts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -736,6 +787,12 @@ CREATE INDEX jobs_claimable ON public.jobs USING btree (kind, run_after) WHERE (
 --
 
 CREATE INDEX kit_components_kind_status ON public.kit_components USING btree (kind, status);
+
+--
+-- Name: kit_proposals_attempt; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX kit_proposals_attempt ON public.kit_proposals USING btree (attempt_id);
 
 --
 -- Name: published_gifts_gift; Type: INDEX; Schema: public; Owner: -
@@ -864,6 +921,13 @@ ALTER TABLE ONLY public.idempotency_keys
 
 ALTER TABLE ONLY public.jobs
     ADD CONSTRAINT jobs_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE CASCADE;
+
+--
+-- Name: kit_proposals kit_proposals_attempt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kit_proposals
+    ADD CONSTRAINT kit_proposals_attempt_id_fkey FOREIGN KEY (attempt_id) REFERENCES public.author_attempts(id) ON DELETE CASCADE;
 
 --
 -- Name: published_gifts published_gifts_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
