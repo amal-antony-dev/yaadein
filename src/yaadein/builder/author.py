@@ -343,9 +343,12 @@ def _score(result: dict) -> int:
     return v.score if v is not None else 3       # unjudged: passed the code checks only
 
 
+GOOD_ENOUGH = 4               # a pass the judge scores this high stops the attempts (improving 4 -> 4 is waste)
+
+
 def _clean(result: dict) -> bool:
     v = result.get("verdict")
-    return v is None or v.score >= 5 or not v.problems
+    return v is None or v.score >= GOOD_ENOUGH or not v.problems
 
 
 async def build_one(ctx: StepContext, name: str) -> None:

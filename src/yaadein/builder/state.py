@@ -26,9 +26,11 @@ class Issue(BaseModel):
 
 class Budget(BaseModel):
     """What a build may spend, and what it has spent. Over any limit, the build stops."""
-    max_calls: int = 80
-    max_tokens: int = 400_000
-    max_seconds: float = 30 * 60        # working time; time spent waiting for a component doesn't count
+    # sized for a build whose Authors make ~10 components (up to 4 attempts each, ~10K tokens an attempt) on top of
+    # the Director's ~40 calls; measured on the fictional briefs, 2026-12-02 (docs/reports/2026-12-02-builder.md)
+    max_calls: int = 200
+    max_tokens: int = 1_000_000
+    max_seconds: float = 60 * 60        # working time; time spent waiting for a component doesn't count
     calls: int = 0
     tokens: int = 0
     seconds: float = 0

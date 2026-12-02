@@ -98,7 +98,7 @@ async def test_over_budget_stops_the_build_gently(database, accepted):
     build_id = await _new_build(database, accepted)
 
     async def greedy(ctx):
-        await ctx.spend(O.Made(output={}, tokens=500_000))
+        await ctx.spend(O.Made(output={}, tokens=ctx.state.budget.max_tokens + 1))
     assert await O.run(build_id, _fake_steps([], design=greedy)) == "failed"
     row = await database.fetchrow(Q.get_build, build_id)
     assert row["reason"].startswith("over budget: tokens")

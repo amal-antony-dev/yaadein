@@ -220,7 +220,7 @@ async def test_what_cant_be_built_is_left_out_unless_it_is_essential(ctx, monkey
         await A.build_components(ctx)
 
 
-async def test_a_pass_with_notes_is_improved_and_the_best_version_wins(ctx, monkeypatch):
+async def test_a_pass_with_notes_is_improved_until_good_enough(ctx, monkeypatch):
     fake_render(monkeypatch, [[] for _ in range(A.MAX_ATTEMPTS)])
     rough = {"looks_like_brief": True, "score": 3, "problems": ["the candle doesn't glow"]}
     better = {"looks_like_brief": True, "score": 4, "problems": ["the handle is thin"]}
@@ -229,8 +229,19 @@ async def test_a_pass_with_notes_is_improved_and_the_best_version_wins(ctx, monk
     monkeypatch.setattr(llm_client, "complete_json", fake)
     await A.build_one(ctx, "paper_lantern")
     c = ctx.state.components["paper_lantern"]
-    assert c.status == "done" and c.ref.endswith("@draft2") and c.attempts == A.MAX_ATTEMPTS
+    assert c.status == "done" and c.ref.endswith("@draft2") and c.attempts == 2   # a 4/5 pass is good enough
     assert "the candle doesn't glow" in fake.calls[2]["messages"][-1]["content"]   # the notes went back to improve
     own = player_build.components_dir(ctx.build_id) / "prop" / "paper_lantern"
     assert [p.name for p in own.iterdir()] == ["draft2"]                          # only the winner is kept
     assert c.findings[0].rule == "judge_note"
+
+
+async def test_the_best_pass_wins_when_none_is_good_enough(ctx, monkeypatch):
+    fake_render(monkeypatch, [[] for _ in range(A.MAX_ATTEMPTS)])
+    def v(score):
+        return {"looks_like_brief": True, "score": score, "problems": [f"note {score}"]}
+    monkeypatch.setattr(llm_client, "complete_json", FakeModel([reply(), v(3), reply(), {**v(3), "problems": ["x"]}]
+                                                              + [reply(), v(3)] * (A.MAX_ATTEMPTS - 2)))
+    await A.build_one(ctx, "paper_lantern")
+    c = ctx.state.components["paper_lantern"]
+    assert c.status == "done" and c.ref.endswith("@draft1") and c.attempts == A.MAX_ATTEMPTS   # ties: the earliest
