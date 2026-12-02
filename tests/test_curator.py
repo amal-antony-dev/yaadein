@@ -114,3 +114,20 @@ async def test_a_candidate_becomes_stable_only_after_enough_verified_uses(kitdir
     await C.promote(ref, models=FakeModels())
     assert kit.catalogue()[ref].status == "stable"
     assert await database.fetchval("SELECT status FROM kit_components WHERE ref = $1", ref) == "stable"
+
+
+async def test_an_approved_component_brings_its_models_and_credits(kitdir, database, tmp_path, monkeypatch):
+    import json as _json
+    from yaadein.core import storage
+    from yaadein.core.config import settings
+    monkeypatch.setattr(settings(), "storage_dir", tmp_path / "storage")
+    storage.put("author-assets/x/models/lantern_0.glb", b"glb")
+    storage.put("author-assets/x/assets.json", _json.dumps([{"file": "models/lantern_0.glb", "licence": "CC0 1.0"}]).encode())
+    aid = await attempt(database)
+    await database.execute("UPDATE author_attempts SET meta = meta || $2 WHERE id = $1", aid,
+                           {"assets": {"key": "author-assets/x", "models": [{"file": "models/lantern_0.glb"}]}})
+    (pid,) = await C.propose(FakeModels())
+    await C.approve(pid, models=FakeModels())
+    folder = kitdir / "prop" / "paper_lantern" / "1"
+    assert (folder / "models" / "lantern_0.glb").read_bytes() == b"glb"
+    assert _json.loads((folder / "assets.json").read_text())[0]["licence"] == "CC0 1.0"

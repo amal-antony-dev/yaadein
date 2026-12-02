@@ -164,6 +164,9 @@ async def approve(pid: int, name: str | None = None, version_of: str | None = No
     try:
         (folder / "component.json").write_text(kit.dump(final) + "\n")
         (folder / "index.tsx").write_text(_header(final, row) + code)
+        assets = (row["meta"] or {}).get("assets") or {}
+        if assets.get("key") and storage.local_path(assets["key"]).is_dir():   # sourced models and their credits
+            shutil.copytree(storage.local_path(assets["key"]), folder, dirs_exist_ok=True)
         kit.catalogue.cache_clear()
         kit.load_dir(KIT)                              # the kit still loads (fails loudly if not)
     except Exception:

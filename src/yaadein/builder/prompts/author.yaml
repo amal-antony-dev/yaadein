@@ -49,6 +49,14 @@ user: |
   The gift's style is $style.
   $base
 
+models: |
+  READY-MADE MODELS you may use (CC0, already in your component's models/ folder; credits are handled):
+  $models
+  To use one: `const url = new URL("./models/<file>.glb", import.meta.url).href;` then
+  `<KitModel url={url} height={0.3} />` (it scales the model to that height in metres, base on the origin, and
+  repaints it in the gift's style). Add code-built parts around it for the animation or glow. If none fits the
+  brief, ignore them and build from geometry.
+
 base: |
   This is a NEW VERSION of an existing kit component, $base_ref: keep what it does and change what the brief asks.
   Its component.json: $base_meta

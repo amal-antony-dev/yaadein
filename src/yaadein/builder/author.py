@@ -29,7 +29,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from yaadein.builder import player_build
+from yaadein.builder import player_build, sourcer
 from yaadein.builder.orchestrator import Made, StepContext, run_parallel
 from yaadein.builder.state import ComponentState, Issue
 from yaadein.builder.validate import validate
@@ -238,7 +238,8 @@ async def judge(brief, style: str, kind: str, before: Path, after: Path) -> tupl
 
 # ---- one attempt ----------------------------------------------------------------------------------------------------
 
-async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dict], system: str) -> dict:
+async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dict], system: str,
+                  assets: "sourcer.Assets | None" = None) -> dict:
     """One attempt, recorded. Returns {passed, out, issues, verdict, folder}."""
     kind, style = brief.kind, brief.style or "low_poly"
     t0, tokens, model = time.monotonic(), 0, None
@@ -270,6 +271,8 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
             folder.mkdir(parents=True)
             (folder / "component.json").write_text(kit.dump(meta))
             (folder / "index.tsx").write_text(out.code)
+            if assets is not None:
+                assets.copy_into(folder)               # the sourced models and their credits
             script, manifest = CT.test_gift(meta.ref, kind, name, defaults(out), meta.animations,
                                             list(meta.footprint) if meta.footprint else None, style)
             token = kit.use_gift_components(work / "kit")
@@ -297,7 +300,7 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
         passed = out is not None and not issues
         keys = _store_shots(ctx.build_id, name, n, shots)
         await _record(ctx.build_id, name, kind, n, brief, model, out, issues, keys, verdict, judge_model, passed,
-                      tokens, time.monotonic() - t0)
+                      tokens, time.monotonic() - t0, assets)
         await ctx.spend(Made(output=None, model=model, tokens=tokens, seconds=time.monotonic() - t0))
         harness.record("builder", "author_attempt", rule=issues[0].rule if issues else "passed", model=model,
                        attempt=n, component_kind=kind, judged=verdict is not None)
@@ -324,8 +327,11 @@ def _store_shots(build_id: int, name: str, n: int, shots: list[Path]) -> list[st
     return keys
 
 
-async def _record(build_id, name, kind, n, brief, model, out, issues, keys, verdict, judge_model, passed, tokens, seconds):
+async def _record(build_id, name, kind, n, brief, model, out, issues, keys, verdict, judge_model, passed, tokens, seconds,
+                  assets=None):
     meta = out.model_dump(exclude={"code"}) if out else None
+    if meta is not None and assets is not None and assets.key:
+        meta["assets"] = {"key": assets.key, "models": assets.models}   # the curator copies them into the kit
     await db.execute(
         "INSERT INTO author_attempts (build_id, component, kind, attempt, brief, base_ref, model, meta, code, checks, "
         "screenshots, judge, passed, reason, tokens, seconds) "
@@ -357,13 +363,16 @@ async def build_one(ctx: StepContext, name: str) -> None:
     c: ComponentState = ctx.state.components[name]
     brief = c.brief
     system, user = prompt(brief, brief.kind, brief.style or "low_poly")
+    assets = await sourcer.source(brief, f"{ctx.build_id}-{name}")
+    if assets.models:
+        user += "\n\n" + P.render("models", models=sourcer.describe(assets))
     messages = [{"role": "user", "content": user}]
     passes: list[dict] = []
     last: dict = {}
     tried = 0
     for n in range(c.attempts + 1, c.attempts + 1 + MAX_ATTEMPTS):
         try:
-            last = await attempt(ctx, name, brief, n, messages, system)
+            last = await attempt(ctx, name, brief, n, messages, system, assets)
         except llm.LLMError as e:          # no Author model answered at all: leave it for us
             log.warning("Author for %s: no model available (%s)", name, e)
             last = {"passed": False, "issues": [Issue(path=name, rule="unavailable", message=str(e)[:300])]}

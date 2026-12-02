@@ -51,3 +51,9 @@ async def client(database):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test.local") as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def no_network_sourcing(monkeypatch):
+    """Tests never reach Poly Pizza (the .env may hold a real key): sourcing is faked where a test needs it."""
+    monkeypatch.setattr(settings(), "polypizza_key", "")
