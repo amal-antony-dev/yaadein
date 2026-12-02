@@ -1,0 +1,673 @@
+{
+ "note": "FICTIONAL concepts generated for the fictional anoop-amma brief (evals/briefs) by the concept stage on 2026-12-02 (plan strategy). Fixed inputs for builder evals.",
+ "brief": "anoop-amma",
+ "target": "both",
+ "vibe": null,
+ "concepts": [
+  {
+   "title": "Ammaude Scooter Yatra",
+   "structure": "journey",
+   "emotional_core": "A warm wave of gratitude that leaves Amma feeling cherished and loved on her birthday.",
+   "logline": "A bumpy scooter ride from home to Guruvayur, ending with the heartfelt moment when Amma hears “Guruvayurappa, nee mathramanu raksha” on the road.",
+   "art_style": "low_poly with dreamy_pastel palette",
+   "palette": [
+    "#f5e0c9",
+    "#ffb74d",
+    "#4a90e2",
+    "#2e7d32",
+    "#fff9c4"
+   ],
+   "music_mood": "soft devotional strings with gentle tabla rhythm, royalty‑free",
+   "scenes": [
+    {
+     "title": "Home – Ready to Ride",
+     "what_happens": "The scene opens in a cozy room (room_interior) where a stylised Activa scooter waits outside the balcony. Amma stands behind the seat, hands on the handlebars, smiling. A small handwritten note on the seat reads “Slow akku!”.",
+     "interaction": "Tap the note to hear Anoop’s voice saying “Slow akku!” in a loving tone.",
+     "uses_answers": [
+      0,
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Amma, ninte scooter ready aayi!",
+      "‘Slow akku!’ – Anoopinte voice"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "room_interior",
+       "capability": "room_interior",
+       "status": "green",
+       "note": "Simple low‑poly interior with balcony opening to road.",
+       "alternative": "Use abstract_space with a window frame."
+      },
+      {
+       "element": "scooter model",
+       "capability": "vehicles",
+       "status": "green",
+       "note": "Low‑poly Activa scooter, stylised, no brand detail.",
+       "alternative": "Use a generic bicycle model."
+      },
+      {
+       "element": "handwritten note",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "Note appears on scooter seat, then fades as user taps.",
+       "alternative": "Use latin_text_3d."
+      },
+      {
+       "element": "voice note",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Anoop’s recorded “Slow akku!” plays on tap.",
+       "alternative": "Use text‑to‑speech fallback."
+      }
+     ]
+    },
+    {
+     "title": "Bumpy Road – Wind & Laughter",
+     "what_happens": "Guided_camera follows the scooter along a winding, bumpy road. Wind particles swirl, and occasional “bump” sound effects sync with the road. Amma’s laughter echoes, and Anoop’s voice repeats “Slow akku!” intermittently, creating a rhythmic ride.",
+     "interaction": "Swipe to feel the wind: particles move faster with each swipe.",
+     "uses_answers": [
+      0,
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Bumpy roadil, windum chiriyum…",
+      "‘Slow akku!’ – Anoop"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "road path",
+       "capability": "guided_camera",
+       "status": "green",
+       "note": "A simple low‑poly road that curves, no heavy geometry.",
+       "alternative": "Use scroll_story with auto‑pan."
+      },
+      {
+       "element": "wind particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Light dust particles to visualise wind.",
+       "alternative": "Use animated sprites."
+      },
+      {
+       "element": "voice repeats",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Looped short clip of “Slow akku!”",
+       "alternative": "Text overlay with indian_script_overlay."
+      },
+      {
+       "element": "laughter sound",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Soft giggle sound effect mixed with ambient music.",
+       "alternative": "Use lottie_animation of a laughing emoji."
+      }
+     ]
+    },
+    {
+     "title": "Guruvayur Temple – Blessings",
+     "what_happens": "The scooter stops in front of a stylised Guruvayur temple silhouette (abstract_space). A gentle devotional chant rises. Amma steps off, raises her hands, and a subtle glow surrounds her as she hears the protective words “Guruvayurappa, nee mathramanu raksha”.",
+     "interaction": "Tap the temple to hear the short chant.",
+     "uses_answers": [
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Guruvayurappa… nee mathramanu raksha",
+      "Amma’s smile brightens."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "temple silhouette",
+       "capability": "abstract_space",
+       "status": "green",
+       "note": "Simple silhouette with gentle lighting.",
+       "alternative": "Use cliff_viewpoint with temple on horizon."
+      },
+      {
+       "element": "chant audio",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Royalty‑free devotional chant loop.",
+       "alternative": "Show text of chant with indian_script_overlay."
+      },
+      {
+       "element": "glow effect",
+       "capability": "particles",
+       "status": "yellow",
+       "note": "Soft glowing sprites to simulate aura.",
+       "alternative": "Use low‑poly emissive material (green)."
+      },
+      {
+       "element": "tap to hear chant",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tap triggers audio playback.",
+       "alternative": "Auto‑play on scene entry."
+      }
+     ]
+    },
+    {
+     "title": "Signature Moment – Amma’s Joy on the Scooter",
+     "what_happens": "The camera zooms in on Amma’s hands gripping the scooter’s handlebars, the wind ruffling her hair. Anoop’s voice rings out “Guruvayurappa, nee mathramanu raksha”. The scene lingers on the feeling of safety and love expressed in those words.",
+     "interaction": "Tap the handlebars to replay the phrase “Guruvayurappa, nee mathramanu raksha”.",
+     "uses_answers": [
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "‘Guruvayurappa, nee mathramanu raksha’",
+      "Amma’s heart full of love"
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "close‑up hands",
+       "capability": "vehicles",
+       "status": "green",
+       "note": "Low‑poly scooter handlebars with animated hand models (silhouettes).",
+       "alternative": "Use stylised_people holding invisible bars."
+      },
+      {
+       "element": "wind particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Subtle particles to show wind on hair.",
+       "alternative": "Animated sprite strips."
+      },
+      {
+       "element": "voice phrase",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Anoop’s recorded “Guruvayurappa, nee mathramanu raksha”.",
+       "alternative": "Display the phrase with indian_script_overlay."
+      },
+      {
+       "element": "tap to replay",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tap on the handlebars to hear the phrase again.",
+       "alternative": "Auto‑play on scene entry."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Amma's Prayers in a Lunchbox",
+   "structure": "grows",
+   "emotional_core": "A warm wave of love and gratitude that lifts the heart, reminding Amma that her silent prayers are the light that keeps her child moving forward.",
+   "logline": "Each memory adds a glow to Amma’s little handwritten note, blooming into a radiant tribute to her endless love.",
+   "art_style": "dreamy_pastel with low_poly silhouettes",
+   "palette": [
+    "#FEE9B2",
+    "#FFCC80",
+    "#FFB74D",
+    "#FF8A65",
+    "#D84315"
+   ],
+   "music_mood": "soft Indian classical with gentle veena and light tabla, royalty‑free",
+   "scenes": [
+    {
+     "title": "Home Kitchen – The First Whisper",
+     "what_happens": "The camera glides into a cozy kitchen. A wooden lunchbox sits on the counter. A soft glow pulses from the lid as the first memory is tapped.",
+     "interaction": "Tap the lunchbox to open its lid.",
+     "uses_answers": [
+      5
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Nannayi ezhuthu, Amma praying…",
+      "School daysil enikku ithu kaananum energiyum kittiyathu."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "room_interior",
+       "capability": "room_interior",
+       "status": "green",
+       "note": "Simple kitchen setting, low‑poly, phone‑friendly.",
+       "alternative": "Use abstract_space with kitchen props."
+      },
+      {
+       "element": "everyday_props",
+       "capability": "everyday_props",
+       "status": "green",
+       "note": "Lunchbox model and a steaming cup of filter coffee.",
+       "alternative": "Replace coffee with a simple mug."
+      },
+      {
+       "element": "handwritten_reveal",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "The note appears as if being written in real time.",
+       "alternative": "Use latin_text_3d with Malayalam font."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Soft golden particles rise when the note is revealed.",
+       "alternative": "Static glow sprite."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Light veena melody loops.",
+       "alternative": "Use a gentle ambient pad."
+      }
+     ]
+    },
+    {
+     "title": "Scooter Ride – “Slow Akku!”",
+     "what_happens": "The scene shifts to a stylised street where Amma rides the Activa, playfully holding the scooter’s handle with a grin. Each tap adds a brighter aura around the note.",
+     "interaction": "Tap the scooter to hear Amma’s “Anoopae, slow akku!” voice note.",
+     "uses_answers": [
+      0,
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Amma: ‘Anoopae, slow akku!’",
+      "‘Guruvayurappa, nee mathramanu raksha.’"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "city_street",
+       "capability": "city_street",
+       "status": "yellow",
+       "note": "Simple stylised street, minimal buildings.",
+       "alternative": "Use garden_park with a path."
+      },
+      {
+       "element": "stylised_people",
+       "capability": "stylised_people",
+       "status": "yellow",
+       "note": "Silhouette of Amma on the scooter.",
+       "alternative": "Use a generic scooter model without a rider."
+      },
+      {
+       "element": "voice_note",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Recorded snippet of Amma’s phrase (sender can upload).",
+       "alternative": "Display the phrase as text overlay."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tapping triggers the voice note and brightens the note glow.",
+       "alternative": "Auto‑play on scene entry."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Tiny sparkles follow the scooter’s wheels.",
+       "alternative": "Static motion blur sprite."
+      }
+     ]
+    },
+    {
+     "title": "Mango Tree – Songs of Nostalgia",
+     "what_happens": "A quiet garden appears under a mango tree. Yesudas songs drift in the breeze. Each memory tap makes the note’s light expand like sunrise through leaves.",
+     "interaction": "Swipe to listen to a short instrumental Yesudas snippet, then tap the tree to add its glow.",
+     "uses_answers": [
+      2,
+      3
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Yesudas‑inte paattu…",
+      "Mango chuvattile shanti."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "garden_park",
+       "capability": "garden_park",
+       "status": "green",
+       "note": "One mango tree, a bench, soft grass.",
+       "alternative": "Use abstract_space with a tree silhouette."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Instrumental excerpt of a Yesudas classic (royalty‑free).",
+       "alternative": "Show song title with a ‘play on YouTube’ link."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tapping the tree adds a golden rim to the note.",
+       "alternative": "Auto‑grow on timed interval."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Leaf‑shaped particles drift down.",
+       "alternative": "Static leaf sprites."
+      }
+     ]
+    },
+    {
+     "title": "Signature Moment – The Radiant Note",
+     "what_happens": "All previous glows converge; the lunchbox lid fully opens, revealing the note now glowing like a lantern. The note expands into 3‑D Malayalam script saying “Happy Birthday, Amma”. The glow spreads outward, filling the screen with warm light.",
+     "interaction": "Final tap makes the light pulse and the text fade in.",
+     "uses_answers": [
+      4,
+      5
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Happy Birthday, Amma!",
+      "Nanni Amma, ninte karuthal ende jeevitham."
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "envelope_letter",
+       "capability": "envelope_letter",
+       "status": "green",
+       "note": "Lunchbox lid acts as an envelope opening animation.",
+       "alternative": "Use a simple box opening animation."
+      },
+      {
+       "element": "handwritten_reveal",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "The birthday message writes itself in Malayalam.",
+       "alternative": "Use latin_text_3d with Malayalam font."
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Radiant particles burst outward, filling the view.",
+       "alternative": "Use a glow_bloom sprite."
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Culminating uplifting veena tune.",
+       "alternative": "Fade out music gently."
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Final tap makes the whole screen pulse with love.",
+       "alternative": "Auto‑pulse after 2 seconds."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Ammaude Mango Veedu",
+   "structure": "explore",
+   "emotional_core": "A warm, nostalgic peace that wraps Amma like the cool shade of the mango tree.",
+   "logline": "Ammaude mango veedinte chuvattil, Yesudasinte paattu kettu, Ammaude karuthalum nannayi ezhuthiyum pole, innale koodi innu santhosham aayi.",
+   "art_style": "dreamy_pastel low_poly",
+   "palette": [
+    "#f5e0c3",
+    "#a8d5e2",
+    "#ffb74d",
+    "#6b8e23",
+    "#ffebcd"
+   ],
+   "music_mood": "soft Malayalam classic instrumental (royalty‑free), gentle sitar & flute vibes",
+   "scenes": [
+    {
+     "title": "1. Welcome Porch",
+     "what_happens": "The gift opens to a pastel‑coloured verandah with an old mango tree swaying softly. A welcome banner reads “Happy Birthday Amma!”. Tapping the banner opens a short handwritten note from Anoop.",
+     "interaction": "Tap the banner to reveal the note.",
+     "uses_answers": [
+      5
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Happy Birthday Amma! 🎂",
+      "Njan innale polum ninakku love aanu."
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "room_interior",
+       "capability": "room_interior",
+       "status": "green",
+       "note": "Verandah layout with low‑poly furniture.",
+       "alternative": ""
+      },
+      {
+       "element": "handwritten_reveal",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "Shows Anoop’s short birthday note.",
+       "alternative": ""
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Enables tapping the banner.",
+       "alternative": ""
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Soft ambient ambience – gentle wind chimes.",
+       "alternative": ""
+      }
+     ]
+    },
+    {
+     "title": "2. Scooter Ride to Guruvayur",
+     "what_happens": "A low‑poly Activa scooter appears on the verandah floor. Tapping the scooter re‑creates the memory of the first trip to Guruvayur – the laughter, Amma’s ‘Anoopae, slow akku!’ and the feeling of her hands on the handles.",
+     "interaction": "Tap the scooter to hear a voice‑note of Anoop laughing and reading Amma’s words.",
+     "uses_answers": [
+      0,
+      1
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Anoopae, slow akku!",
+      "Guruvayurappa, nee mathramanu raksha"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "everyday_props",
+       "capability": "everyday_props",
+       "status": "green",
+       "note": "Simple Activa model and a small road strip.",
+       "alternative": ""
+      },
+      {
+       "element": "voice_note",
+       "capability": "voice_note",
+       "status": "green",
+       "note": "Anoop’s recorded laughter & quote (provided by sender).",
+       "alternative": ""
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tap interaction on scooter.",
+       "alternative": ""
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Light road ambience – distant temple bells.",
+       "alternative": ""
+      }
+     ]
+    },
+    {
+     "title": "3. Mango Tree Shade",
+     "what_happens": "The scene shifts to the mango tree’s cool shade. Amma’s favorite Yesudas songs float as musical notes. Tapping the tree trunk plays a short royalty‑free instrumental that mimics the feel of Yesudas.",
+     "interaction": "Tap the trunk to hear the music and see a floating Malayalam lyric overlay.",
+     "uses_answers": [
+      2,
+      3
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Yesudas‑inte paattu…",
+      "Nostalgic peace…"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "garden_park",
+       "capability": "garden_park",
+       "status": "green",
+       "note": "Mango tree with low‑poly leaves and a bench.",
+       "alternative": ""
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Royalty‑free classic Malayalam instrumental resembling Yesudas style.",
+       "alternative": ""
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tap trunk for music & lyric overlay.",
+       "alternative": ""
+      },
+      {
+       "element": "indian_script_overlay",
+       "capability": "indian_script_overlay",
+       "status": "green",
+       "note": "Shows lyric line in Malayalam script.",
+       "alternative": ""
+      }
+     ]
+    },
+    {
+     "title": "4. Signature Moment – Radio & Peace",
+     "what_happens": "A vintage radio sits under the mango tree. This is the peak: tapping the radio reveals the exact Yesudas song title (“Ente Katha”) and a gentle prompt “Play on YouTube”. The background glows with soft particles, symbolising Amma’s peace spreading like fireflies.",
+     "interaction": "Tap the radio → song title appears + YouTube link. Particles rise as you hold the tap.",
+     "uses_answers": [
+      2
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Ente Katha – Yesudas",
+      "Play it on YouTube",
+      "Amma, ee shanti ninakku eppozhum"
+     ],
+     "signature": true,
+     "parts": [
+      {
+       "element": "everyday_props",
+       "capability": "everyday_props",
+       "status": "green",
+       "note": "Low‑poly vintage radio model.",
+       "alternative": ""
+      },
+      {
+       "element": "tap_to_reveal",
+       "capability": "tap_to_reveal",
+       "status": "green",
+       "note": "Tap radio to show song title and link.",
+       "alternative": ""
+      },
+      {
+       "element": "particles",
+       "capability": "particles",
+       "status": "green",
+       "note": "Soft glowing particles rise, representing peace.",
+       "alternative": ""
+      },
+      {
+       "element": "latin_text_3d",
+       "capability": "latin_text_3d",
+       "status": "green",
+       "note": "Song title displayed in 3‑D text.",
+       "alternative": ""
+      },
+      {
+       "element": "background_music",
+       "capability": "background_music",
+       "status": "green",
+       "note": "Same instrumental as scene 3, subtly louder.",
+       "alternative": ""
+      }
+     ]
+    },
+    {
+     "title": "5. Closing Blessings",
+     "what_happens": "The camera gently pulls back to show the whole verandah at sunset. A final handwritten message appears: “Nannayi ezhuthu, Amma praying – ningalude love enna energy.” The sunset sky fades slowly.",
+     "interaction": "Swipe up to end.",
+     "uses_answers": [
+      5
+     ],
+     "uses_photos": [],
+     "text_on_screen": [
+      "Nannayi ezhuthu, Amma praying",
+      "Ningalude love enna energy",
+      "Love always, Anoop"
+     ],
+     "signature": false,
+     "parts": [
+      {
+       "element": "sunset_sky",
+       "capability": "sunset_sky",
+       "status": "green",
+       "note": "Warm pastel sunset behind the house.",
+       "alternative": ""
+      },
+      {
+       "element": "handwritten_reveal",
+       "capability": "handwritten_reveal",
+       "status": "green",
+       "note": "Final blessing text appears as if written.",
+       "alternative": ""
+      },
+      {
+       "element": "guided_camera",
+       "capability": "guided_camera",
+       "status": "green",
+       "note": "Smooth pull‑back animation.",
+       "alternative": ""
+      },
+      {
+       "element": "scroll_story",
+       "capability": "scroll_story",
+       "status": "green",
+       "note": "Swipe up to close.",
+       "alternative": ""
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "clean": [
+  true,
+  true,
+  false
+ ]
+}

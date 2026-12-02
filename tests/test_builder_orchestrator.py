@@ -299,3 +299,12 @@ async def test_a_job_that_gives_up_fails_the_build(database, accepted):
     await worker.handle_failed({"gift_id": accepted[0], "attempts": 3, "last_error": "RuntimeError: boom"})
     row = await database.fetchrow(Q.get_build, build_id)
     assert row["status"] == "failed" and "gave up after 3 attempts" in row["reason"]
+
+
+async def test_a_late_heartbeat_keeps_a_claim_nobody_took(database, accepted):
+    build_id = await _new_build(database, accepted)
+    await database.execute("UPDATE builds SET locked_by = 'me', locked_until = now() - interval '1 minute' WHERE id = $1",
+                           build_id)
+    assert await database.fetchval(Q.renew_build_claim, build_id, "me", 180) == build_id
+    await database.execute("UPDATE builds SET locked_by = 'other' WHERE id = $1", build_id)
+    assert await database.fetchval(Q.renew_build_claim, build_id, "me", 180) is None

@@ -26,8 +26,10 @@ WHERE id = $1 AND (locked_until IS NULL OR locked_until < now())
 RETURNING *;
 
 -- name: renew_build_claim
+-- still ours unless another worker took it: a late renewal (the claim had expired but nobody claimed it since)
+-- keeps the build; a taken-over build has someone else's locked_by
 UPDATE builds SET locked_until = now() + make_interval(secs => $3)
-WHERE id = $1 AND locked_by = $2 AND locked_until >= now()
+WHERE id = $1 AND locked_by = $2
 RETURNING id;
 
 -- name: release_build_claim

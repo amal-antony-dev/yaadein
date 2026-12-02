@@ -224,7 +224,12 @@ async def _heartbeat(build_id: int, owner: str, job: tuple[int, str] | None, wor
     """Every HEARTBEAT_SECONDS: renew the build's claim and the job's lease. If the claim is gone (another worker
     took over after we failed to renew in time), stop the build at once rather than spend more on it."""
     while True:
+        t0 = time.monotonic()
         await asyncio.sleep(HEARTBEAT_SECONDS)
+        late = time.monotonic() - t0 - HEARTBEAT_SECONDS
+        if late > HEARTBEAT_SECONDS / 2:           # the loop was starved: worth knowing (the claim survives it now)
+            log.warning("build %s: heartbeat %.0fs late", build_id, late)
+            harness.record("builder", "heartbeat_late", seconds=round(late))
         try:
             if await db.fetchval(Q.renew_build_claim, build_id, owner, CLAIM_SECONDS) is None:
                 lost.set()

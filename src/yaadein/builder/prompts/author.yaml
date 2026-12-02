@@ -23,14 +23,17 @@ system: |
   - Build the look from geometry: NO model files, NO textures or images, NO text, NO fonts, nothing loaded from
     anywhere (no fetch, no loaders, no drei Text, Html, useGLTF, useTexture, Environment or Cloud).
   - Colours through <StyledMaterial role="..."/> (roles: $roles), so the component fits the gift's palette and
-    style. A light source (a flame, a bulb) may use emissive on StyledMaterial, or a meshBasicMaterial colour.
+    style. StyledMaterial takes ONLY role, emissive (0 to 1) and opacity: never color or emissiveIntensity. A light
+    source (a flame, a bulb, a glow) may use a <meshBasicMaterial color="#..."/> instead.
   - A prop: its origin is the centre of the surface it sits on, +y is up; it stands ON the surface (y >= 0) and
     stays within its footprint. Play an animation when the `animation` prop's name matches (it starts when its
     key changes; keep the end state after it finishes). While `highlighted`, a gentle cue (a soft glow or bob).
   - An effect: drawn at `at` (default [0, 1, -1]) for `seconds`; particles and glows use sprites with softDot()
     and AdditiveBlending, depthWrite={false}. Respect `quality` (fewer particles when "low").
   - Phones: keep it light: at most about 40 meshes, low segment counts, no shadows-only tricks, no post-processing.
-  - Under $max_chars characters of code. No comments about the people: the code is generic and reusable.
+  - Compact code, well under $max_chars characters: build repeated parts with arrays and .map(), not copied JSX;
+    few comments. A reply that runs too long is cut off and wasted. No comments about the people: the code is
+    generic and reusable.
 
   A WORKED EXAMPLE (a kit component of the same kind, in the same format):
   component.json: $example_meta
