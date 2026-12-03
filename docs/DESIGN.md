@@ -284,8 +284,16 @@ call is a harness signal.
   brief, the reranker picks the best-fitting titles, and up to 3 CC0 models are downloaded under the agreed rules
   (triangle and size limits, meshopt, credits in `assets.json`); the Author may build around one with `<KitModel>`.
   Optional: no key, no network or no fit means geometry as before.
-- **Learning:** pass rates feed the ranking; a fit that the verifier later contradicts is recorded as a lesson or a
-  test.
+- **Learning** (`retrieval/learning.py`): every element's search is logged (shown, chosen) with its outcome
+  (verified when packaged; contradicted when the final play-through finds a problem with that element), deleted
+  with the gift; counters per component and per (kind, short generic phrase, component) outlive it, with no
+  personal content. With `retrieval_learning` (off until the final evals): a smoothed track record breaks close
+  calls, a component contradicted for a kind of use is pushed down for that use, one slot goes to a plausible
+  rarely-shown component, and verified phrases become a card's aliases.
+- **The visual fit check** (`visual_fit_check`, off until the evals): a prop the Matcher says fits is rendered in
+  the test studio and the vision judge compares it with the element; "not it" makes it "almost" (a new version).
+- **Pruning:** `curator prune` proposes components to retire (shown often but never chosen, contradicted more than
+  verified, superseded); `curator deprecate` retires one, with our decision. Gifts that use it keep working.
 - With a small kit (tens of components), retrieval can simply return every card that passes the filters; the
   interface (`find_kit_candidates(element)`) stays the same as the kit grows.
 
@@ -293,8 +301,8 @@ call is a harness signal.
 | Phase | Adds |
 |---|---|
 | M3a | **built**: Director, orchestrator, code verifier (headless play-through), letter reviewer (safety + faithfulness), a simple matcher, package, preview, publish job. No Editor role yet: repairs feed the validator's issues straight back |
-| M3b | **first version built**: Author (props and effects) with component tests in an isolated player build, a test studio and a vision judge; attempts recorded as training data. Still to come: environments by the Author, the Editor as its own role, the verifier's inspector |
-| M4 | **built** (§4.3.1): the kit as data, local retrieval + reranker for the Matcher, the curator with our approval, verified uses and promotion, the asset sourcer. Still to come: the visual fit check, pruning |
+| M3b | **built**: the Author for props, effects and environments (fair, calibrated tests; questions to the Director), the Editor, the inspector's checks |
+| M4 | **built** (§4.3.1): the kit as data, local retrieval + reranker, the curator with our approval, verified uses and promotion, pruning, the asset sourcer; retrieval learning and the visual fit check behind switches until the evals |
 | later | the orchestrator as an LLM supervisor, if the signals show fixed rules making bad calls |
 
 #### 4.3.2 As built (M3a + first M3b)
@@ -329,24 +337,39 @@ second) and rendered in the **test studio** (`kit:env/studio`, a draft no gift c
 footprint, its animation or effect visibly changing the picture, no errors; a **vision model** then judges the
 screenshots against the brief. Failures go back with exactly what went wrong; a pass with the judge's notes gets
 the remaining attempts to improve; the best-scoring pass becomes `gift:<kind>/<name>@draftN`, the build's own
-component (3 attempts). **Every attempt is recorded in `author_attempts`**: brief, code, checks, screenshots,
-verdict, pass/fail and why, failures included: the training data for a fine-tuned Author later (§9). Environments
-are still built by us.
+component (4 attempts, stopping at a 4/5 pass). **Every attempt is recorded in `author_attempts`**: brief, code,
+checks, screenshots, verdict, pass/fail and why, failures included: the training data for a fine-tuned Author
+later (§9).
+- **Props:** drawn, sized to their footprint, the animation visibly changing the prop (played on a timer before
+  the tap hint, so the hint's highlight never counts as motion), tappable.
+- **Effects:** a baseline and the same view with the effect (scene-wide and cue-played), in a bright and a dark
+  studio: it must change the frame and not wash it out; how subtle is the judge's call.
+- **Environments:** every declared anchor registered; one scene per surface with a small known prop placed there,
+  which must be visible when the camera moves to the spot.
+- **Ready-made models:** the asset sourcer offers up to 3 CC0 Poly Pizza models per prop (§4.3.1).
+- **Questions:** an Author may once ask the Director about its brief; the answer is name-checked and recorded in
+  the build state's messages.
+All thresholds are calibrated on the hand-built kit (recorded next to each constant).
+
+**The Editor** (`editor.py`, code): the play-through's findings become one repair summary for the Director: merged
+across phone and laptop, grouped by objective (what breaks the gift, framing, texts), with a lesson per rule from
+`prompts/lessons.yaml` (written by us from real failures; changed only through loop 3 from then on).
 
 **A gift's own components** are seen by every step of its build (the kit catalogue includes them), bundled into
 its player build, packaged with it and published with it; promoting them into the shared kit is the curator's job
 (M4).
 
-### 4.4 Verifier (built in part: the play-through, M3a)
+### 4.4 Verifier (built: the play-through, M3a; the inspector, M3b)
 | Check | How |
 |---|---|
 | Loads, plays in order | **built**: headless run through every scene and interaction; no console errors |
 | Texts fit | **built**: every editable rendered on screen and within its line limit on a 360px-wide phone |
 | Framing | **built**: when the camera settles, the object to touch is on screen, not hidden, not tiny |
 | Faithfulness | **built for the letter** (the reviewer, §4.3.2); on-screen lines are copied from the concept by code. No personal strings in code or kit |
-| Storyboard match | screenshots vs. the concept's scenes (vision model, advisory) |
-| Phone performance | fps and load size on a mid-range phone profile (CPU/GPU throttling, 4G) |
-| Variety | similarity with recent gifts; flagged above a threshold |
+| Cramped framing | **built**: share of the view blocked by something much nearer than the touched object (>25% is a framing finding) |
+| Storyboard match | **built, advisory**: each scene's phone screenshot vs. its design (vision model) |
+| Phone performance | **load size built** (budget 5 MB; the hand-built gift loads 3.0 MB). Frame rate is not measured: a software-rendered headless browser can't measure it honestly; it needs a real phone (the probe) |
+| Variety | **built, advisory**: 80%+ of the kit components in common with a recent verified gift is a warning |
 
 ### 4.5 Publisher (built, M0: `deployer/publish.py`)
 A deterministic job, run only after the sender approves:
