@@ -61,37 +61,37 @@ def _norm(s: str) -> str:
 
 def framing_issues(scene_id: str, prop: str, view: dict | None, label: str) -> list[Issue]:
     if view is None:
-        return [Issue(path=scene_id, rule="prop_missing", message=f"'{prop}' isn't drawn in the scene ({label})")]
+        return [Issue(path=f"{scene_id}:{label}:{prop}", rule="prop_missing", message=f"'{prop}' isn't drawn in the scene")]
     n, out = view["points"], []
     if view["onScreen"] < MIN_ON_SCREEN * n:
-        out.append(Issue(path=scene_id, rule="out_of_frame", message=(
-            f"when the camera settles, '{prop}' is mostly off screen on the {label} "
+        out.append(Issue(path=f"{scene_id}:{label}:{prop}", rule="out_of_frame", message=(
+            f"when the camera settles, '{prop}' is mostly off screen "
             f"({view['onScreen']} of {n} points visible): end the camera move on it")))
     elif view["seen"] < MIN_SEEN * n:
-        out.append(Issue(path=scene_id, rule="hidden", message=(
-            f"when the camera settles, '{prop}' is hidden behind something on the {label} ({view['seen']} of {n} "
+        out.append(Issue(path=f"{scene_id}:{label}:{prop}", rule="hidden", message=(
+            f"when the camera settles, '{prop}' is hidden behind something ({view['seen']} of {n} "
             f"points visible): move the camera so nothing stands between it and the prop")))
     if view["height"] < MIN_HEIGHT:
-        out.append(Issue(path=scene_id, rule="too_small", message=(
-            f"when the camera settles, '{prop}' fills only {view['height']:.0%} of the {label} screen's height: "
+        out.append(Issue(path=f"{scene_id}:{label}:{prop}", rule="too_small", message=(
+            f"when the camera settles, '{prop}' fills only {view['height']:.0%} of the screen's height: "
             f"end the camera closer to it")))
     return out
 
 
 def text_issues(scene_id: str, text_id: str, box: dict | None, want: dict, label: str) -> list[Issue]:
     if box is None:
-        return [Issue(path=scene_id, rule="text_missing", message=f"the text '{text_id}' never appears ({label})")]
+        return [Issue(path=f"{scene_id}:{label}:{text_id}", rule="text_missing", message=f"the text '{text_id}' never appears")]
     out = []
     if _norm(want["value"]) not in _norm(box["text"]):
-        out.append(Issue(path=scene_id, rule="text_wrong", message=f"the text '{text_id}' shows other words ({label})"))
+        out.append(Issue(path=f"{scene_id}:{label}:{text_id}", rule="text_wrong", message=f"the text '{text_id}' shows other words"))
     if box["left"] < -2 or box["top"] < -2 or box["right"] > box["width"] + 2 or box["bottom"] > box["height"] + 2:
-        out.append(Issue(path=scene_id, rule="text_off_screen", message=(
-            f"the text '{text_id}' runs off the {label} screen: place it on screen.top / screen.center / "
+        out.append(Issue(path=f"{scene_id}:{label}:{text_id}", rule="text_off_screen", message=(
+            f"the text '{text_id}' runs off the screen: place it on screen.top / screen.center / "
             f"screen.bottom, or on an anchor that is in view")))
     limit = want.get("max_lines")
     if limit and box["lines"] > limit:
-        out.append(Issue(path=scene_id, rule="text_too_many_lines", message=(
-            f"the text '{text_id}' takes {box['lines']} lines on the {label} (at most {limit})")))
+        out.append(Issue(path=f"{scene_id}:{label}:{text_id}", rule="text_too_many_lines", message=(
+            f"the text '{text_id}' takes {box['lines']} lines (at most {limit})")))
     return out
 
 
@@ -131,18 +131,18 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
     try:
         await page.goto(f"{ORIGIN}/index.html?quality=low")
         if not await wait("window.__yaadein && window.__yaadein.ready", 30):
-            add(Issue(path="gift", rule="no_start", message=f"the gift never starts ({label})"))
+            add(Issue(path=f"gift:{label}", rule="no_start", message=f"the gift never starts"))
             return
         for scene in script["scenes"]:
             sid = scene["id"]
             if not await wait(f"window.__yaadein.scene === {json.dumps(sid)}", 20):
-                add(Issue(path=sid, rule="stuck", message=f"{sid} never starts ({label})"))
+                add(Issue(path=f"{sid}:{label}", rule="stuck", message=f"{sid} never starts"))
                 return
             seen = await page.evaluate("window.__yaadein.events.length")
             cam = next((c for c in scene["timeline"] if c["do"] == "camera"), None)
             if cam and not await wait(f"window.__yaadein.events.slice({seen}).includes('camera_done')",
                                       cam.get("seconds", 5) + 20):
-                add(Issue(path=sid, rule="camera_never_settles", message=f"the camera move never ends ({label})"))
+                add(Issue(path=f"{sid}:{label}", rule="camera_never_settles", message=f"the camera move never ends"))
                 return
             triggers = list(dict.fromkeys(c["at"] for c in scene["timeline"] if c["at"].startswith(("tap:", "hold:"))))
             for trigger in triggers:
@@ -153,14 +153,14 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
                 try:
                     hint = await page.wait_for_selector(f'[data-testid="hint-{prop}"]', timeout=15000)
                 except Exception:   # noqa: BLE001
-                    add(Issue(path=sid, rule="no_hint", message=f"no hint appears on '{prop}' to {kind} ({label})"))
+                    add(Issue(path=f"{sid}:{label}", rule="no_hint", message=f"no hint appears on '{prop}' to {kind}"))
                     return
                 box = await hint.bounding_box()
                 vp = VIEWPORTS[label]
                 if not box or not (0 <= box["x"] + box["width"] / 2 <= vp["width"] and
                                    0 <= box["y"] + box["height"] / 2 <= vp["height"]):
-                    add(Issue(path=sid, rule="hint_off_screen", message=(
-                        f"the '{kind}' hint on '{prop}' is off the {label} screen, so it can't be touched: "
+                    add(Issue(path=f"{sid}:{label}", rule="hint_off_screen", message=(
+                        f"the '{kind}' hint on '{prop}' is off the screen, so it can't be touched: "
                         f"end the camera move on '{prop}'")))
                     return
                 await page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -168,12 +168,12 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
                 await asyncio.sleep(0.9 if kind == "hold" else 0.05)
                 await page.mouse.up()
                 if not await wait(f"window.__yaadein.events.slice({seen}).includes({json.dumps(trigger)})", 5):
-                    add(Issue(path=sid, rule="dead_interaction", message=f"a {kind} on '{prop}' does nothing ({label})"))
+                    add(Issue(path=f"{sid}:{label}", rule="dead_interaction", message=f"a {kind} on '{prop}' does nothing"))
                     return
             try:
                 await page.wait_for_selector("[data-testid=continue]", timeout=30000)
             except Exception:   # noqa: BLE001
-                add(Issue(path=sid, rule="stuck", message=f"{sid} never lets the recipient continue ({label})"))
+                add(Issue(path=f"{sid}:{label}", rule="stuck", message=f"{sid} never lets the recipient continue"))
                 return
             await asyncio.sleep(1.2)   # let texts fade in
             for cue in scene["timeline"]:
@@ -188,22 +188,22 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
         try:
             await page.wait_for_selector("[data-testid=ending]", timeout=15000)
         except Exception:   # noqa: BLE001
-            add(Issue(path="ending", rule="no_ending", message=f"the letter never appears ({label})"))
+            add(Issue(path=f"ending:{label}", rule="no_ending", message=f"the letter never appears"))
             return
         ending = await page.inner_text("[data-testid=ending]")
         ending_spec = script.get("ending") or {}
         for key in (ending_spec.get("text"), ending_spec.get("then")):
             if key and _norm(manifest[key]["value"].split("\n")[0]) not in _norm(ending):
-                add(Issue(path="ending", rule="text_wrong", message=f"the ending doesn't show '{key}' ({label})"))
+                add(Issue(path=f"ending:{label}", rule="text_wrong", message=f"the ending doesn't show '{key}'"))
         await asyncio.sleep(1.5)
         shot = screens / f"{label}-ending.png"
         await page.screenshot(path=str(shot))
         report.screenshots.append(shot)
     finally:
         for url in list(dict.fromkeys(outside))[:3]:
-            add(Issue(path="gift", rule="outside_request", message=f"the gift asks another host for {url} ({label})"))
+            add(Issue(path=f"gift:{label}", rule="outside_request", message=f"the gift asks another host for {url}"))
         for e in list(dict.fromkeys(e for e in errors if not any(s in e for s in IGNORED_CONSOLE)))[:3]:
-            add(Issue(path="gift", rule="console_error", message=f"error in the browser ({label}): {e[:200]}"))
+            add(Issue(path=f"gift:{label}", rule="console_error", message=f"error in the browser: {e[:200]}"))
         await page.close()
 
 

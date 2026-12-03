@@ -1,0 +1,16 @@
+# Lessons: one short line per finding rule, added to the Editor's repair summary when that rule broke.
+# Written by us from real failures (the date and the case each came from); from loop 3 on (DESIGN.md §8) they are
+# changed only through the change protocol: measured on practice briefs, confirmed on held-out ones, approved.
+# NO personal content, ever: rules and generic advice only.
+
+hidden: >-
+  Aim the camera at the SPOT that has a framed view (e.g. "seat_left", which has "seat_left.view"), not at the
+  table or object itself: a computed end position often lands behind a seat back (train eval, 2026-11-29).
+out_of_frame: >-
+  End the camera move ON the object the recipient touches ("to" its anchor's spot); an orbit or rise_reveal that
+  ends elsewhere leaves it off screen, worst on a narrow phone (Chennai Mail eval, 2026-11-30).
+hint_off_screen: >-
+  The hint sits on the object: if the object is off a 360 px phone, so is the hint. Frame for the phone first.
+text_off_screen: >-
+  On a phone, a text pinned to an anchor near the edge of the view can run off; screen.top / screen.bottom are
+  always safe for longer lines.

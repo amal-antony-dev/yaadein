@@ -19,7 +19,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
-from yaadein.builder import director
+from yaadein.builder import director, editor
 from yaadein.builder.design import GiftDesign, SceneDesign
 from yaadein.builder.orchestrator import BuildFailed, StepContext, StepFailed
 from yaadein.builder.state import Issue, TextsState
@@ -284,7 +284,7 @@ async def script_scene(ctx: StepContext, index: int, design: GiftDesign, needs: 
     if feedback:
         before, found = feedback
         user += "\n\n" + P.render("script_feedback", before=json.dumps(from_scene(before), ensure_ascii=False),
-                                   found="\n".join(f"- {i.message}" for i in found))
+                                   found=editor.summary(found))
 
     def check(out: SceneOut) -> list[Issue]:
         try:

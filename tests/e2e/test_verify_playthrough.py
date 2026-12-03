@@ -37,5 +37,5 @@ def test_a_camera_pointed_away_is_caught(dist, tmp_path):
     cam["from"], cam["to"] = "seat_left.view", "aisle"     # ends looking down the aisle, away from the table
     (gift / "scene.json").write_text(json.dumps(script))
     r = asyncio.run(play(gift, dist, tmp_path / "screens", ("laptop",)))
-    rules = {f.rule for f in r.findings if f.path == "train"}
+    rules = {f.rule for f in r.findings if f.path.split(":")[0] == "train"}
     assert "out_of_frame" in rules and rules & PT.BLOCKING, r.findings   # and its hint can't be reached

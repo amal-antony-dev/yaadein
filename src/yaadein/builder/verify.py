@@ -61,10 +61,12 @@ async def play_build(ctx: StepContext, target: str, editables: dict, out: Path) 
 
 
 def by_scene(findings: list[Issue]) -> dict[str, list[Issue]]:
+    """The findings of each scene (paths look like "scene2:phone:subject")."""
     out: dict[str, list[Issue]] = {}
     for f in findings:
-        if f.path.startswith("scene") and f.message not in {x.message for x in out.get(f.path, [])}:
-            out.setdefault(f.path, []).append(f)
+        scene = f.path.split(":")[0]
+        if scene.startswith("scene"):
+            out.setdefault(scene, []).append(f)
     return out
 
 
