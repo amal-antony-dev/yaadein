@@ -220,3 +220,28 @@ async def test_locks_must_be_complete(fake_player, lock, says):
 def test_the_preview_shows_the_title_only():
     png = pub.preview_image("A gift for you", ["#14213d", "#fca311", "#f1e9da"])
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) < 200_000
+
+
+async def test_an_edit_the_safety_check_flags_is_refused_kindly(client, fake_player, monkeypatch, database):
+    from yaadein.core import llm
+    calls = []
+
+    async def checker(model, system, messages, schema, **k):
+        calls.append(messages[0]["content"])
+        safe = "hate" not in messages[0]["content"]
+        return llm.LLMResult(raw=json.dumps({"safe": safe, "problems": [] if safe else
+                                             ["train.line1: this reads as hateful; please write it differently."]}),
+                             seconds=0.1, tokens=50)
+    monkeypatch.setattr(llm, "complete_json", checker)
+    p = await _publish()
+    r = await client.patch(f"/api/g/{p.code}/editables", headers=_key(p), json={"edits": {"train.line1": "I hate everyone"}})
+    assert r.status_code == 422 and "please write it differently" in r.json()["detail"]
+    assert calls == ["[train.line1] I hate everyone"]                          # only the changed text is checked
+    r = await client.patch(f"/api/g/{p.code}/editables", headers=_key(p), json={"edits": {"train.line1": "Seat 42, and you."}})
+    assert r.status_code == 200
+
+
+async def test_without_a_safety_model_the_senders_edit_still_goes_through(client, fake_player, database):
+    p = await _publish()                                   # the test guard makes every model unavailable
+    r = await client.patch(f"/api/g/{p.code}/editables", headers=_key(p), json={"edits": {"train.line1": "Seat 42."}})
+    assert r.status_code == 200

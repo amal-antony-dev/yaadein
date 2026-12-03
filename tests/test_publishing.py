@@ -85,7 +85,9 @@ async def ready(client, database, fake_player):
     for f in ("scene.json", "manifest.json"):
         shutil.copy(GIFT / f, folder / f)
     PK._store_player(pre, fake_player)
-    state = BuildState.model_validate(row["state"]).model_copy(update={"package": pre, "step": "preview"})
+    from yaadein.builder.state import TextsState
+    texts = TextsState(manifest=json.loads((folder / "manifest.json").read_text()))
+    state = BuildState.model_validate(row["state"]).model_copy(update={"package": pre, "step": "preview", "texts": texts})
     await database.execute("UPDATE builds SET status = 'ready', step = 'preview', state = $2 WHERE id = $1",
                            row["id"], state.model_dump(mode="json"))
     return gift_id
@@ -206,3 +208,38 @@ async def test_a_lost_edit_link_is_replaced(client, ready, database):
 async def test_no_edit_link_before_approving(client, ready):
     r = await act(client, ready, {"type": "new_edit_link"})
     assert r.status_code == 409 and "isn't published" in r.json()["detail"]
+
+
+# ---- editing texts before publishing --------------------------------------------------------------------------------
+
+async def test_the_sender_edits_texts_before_publishing_and_the_preview_shows_them(client, ready, database):
+    r = await act(client, ready, {"type": "edit_texts", "edits": {"train.line1": "Seat 42, and you."}})
+    assert r.status_code == 200 and r.json()["editables"]["train.line1"] == "Seat 42, and you."
+    shown = (await client.get(f"/gifts/{ready}/preview/gift/manifest.json")).json()
+    assert shown["editables"]["train.line1"]["value"] == "Seat 42, and you."
+    st = await database.fetchval("SELECT state FROM builds WHERE gift_id = $1", ready)
+    assert st["texts"]["manifest"]["editables"]["train.line1"]["value"] == "Seat 42, and you."
+
+
+@pytest.mark.parametrize("edits, says", [({"train.line1": "x" * 500}, "at most"), ({"nope": "x"}, "nope"),
+                                         ({"train.line1": "see www.example.com"}, "links")])
+async def test_pre_publish_edits_keep_to_the_limits(client, ready, edits, says):
+    r = await act(client, ready, {"type": "edit_texts", "edits": edits})
+    assert r.status_code == 409 and says in r.json()["detail"]
+
+
+async def test_a_pre_publish_edit_the_safety_check_flags_is_refused(client, ready, monkeypatch):
+    from yaadein.core import llm
+
+    async def checker(model, system, messages, schema, **k):
+        return llm.LLMResult(raw=json.dumps({"safe": False, "problems": ["train.line1: please write it kindly."]}),
+                             seconds=0.1, tokens=10)
+    monkeypatch.setattr(llm, "complete_json", checker)
+    r = await act(client, ready, {"type": "edit_texts", "edits": {"train.line1": "something hurtful"}})
+    assert r.status_code == 409 and "please write it kindly" in r.json()["detail"]
+
+
+async def test_after_publishing_texts_change_through_the_edit_link(client, ready):
+    await act(client, ready, APPROVE)
+    r = await act(client, ready, {"type": "edit_texts", "edits": {"train.line1": "x"}}, key="key-0009")
+    assert r.status_code == 409 and "edit link" in r.json()["detail"]

@@ -57,3 +57,16 @@ async def client(database):
 def no_network_sourcing(monkeypatch):
     """Tests never reach Poly Pizza (the .env may hold a real key): sourcing is faked where a test needs it."""
     monkeypatch.setattr(settings(), "polypizza_key", "")
+
+
+@pytest.fixture(autouse=True)
+def no_real_models(monkeypatch, request):
+    """Tests never call a real model: any call a test hasn't faked (monkeypatching llm.complete_json) fails.
+    test_llm tests complete_json itself (it fakes the providers underneath)."""
+    from yaadein.core import llm
+    if request.module.__name__ == "test_llm":
+        return
+
+    async def refuse(model, *a, **k):
+        raise llm.LLMError(f"a test tried to call the real model {model}: fake it")
+    monkeypatch.setattr(llm, "complete_json", refuse)

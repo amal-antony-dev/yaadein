@@ -27,7 +27,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from yaadein.core import published as P
+from yaadein.core import safety, published as P
 from yaadein.core import storage
 from yaadein.core.config import settings
 from yaadein.core.db import pool as db
@@ -211,6 +211,15 @@ async def editables(code: str, x_edit_key: str | None = Header(default=None)):
 @router.patch("/api/g/{code}/editables")
 async def edit_texts(code: str, body: EditsIn, x_edit_key: str | None = Header(default=None)):
     await _sender(code, x_edit_key)
+    try:                                                      # the limits first (cheap), then the safety check,
+        before = _manifest(code)                              # outside the lock: it calls a model
+        checked = P.apply_edits(before, body.edits)
+    except P.EditRejected as e:
+        raise HTTPException(422, str(e)) from None
+    changed = {k: checked.editables[k].value for k in body.edits if checked.editables[k].value != before.editables[k].value}
+    problems = await safety.check(changed)
+    if problems:
+        raise HTTPException(422, " ".join(problems))
     async with db.acquire() as conn, conn.transaction():
         g = await conn.fetchrow(Q.lock_published, code)       # one edit at a time per gift
         if g is None or g["status"] != "live":

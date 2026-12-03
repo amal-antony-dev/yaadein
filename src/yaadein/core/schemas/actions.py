@@ -117,6 +117,12 @@ class Publish(BaseModel):
     reveal_at: datetime | None = None
 
 
+class EditTexts(BaseModel):
+    """Before publishing: change the gift's texts (the preview shows them at once). Same limits as after publishing."""
+    type: Literal["edit_texts"]
+    edits: Annotated[dict[str, Annotated[str, StringConstraints(max_length=2000)]], Field(min_length=1, max_length=30)]
+
+
 class NewEditLink(BaseModel):
     """A new private edit link (the old one stops working): the link is shown only once, so a lost one is replaced."""
     type: Literal["new_edit_link"]
@@ -124,10 +130,10 @@ class NewEditLink(BaseModel):
 
 INTAKE_ACTIONS = (Basics, Answer, Skip, Done, Checkpoint, Caption, PhotosDone, Avoid)
 CONCEPT_ACTIONS = (Target, Vibe, Choose, MoreIdeas, Feedback, Revert, Accept)
-PUBLISH_ACTIONS = (Publish, NewEditLink)
+PUBLISH_ACTIONS = (Publish, NewEditLink, EditTexts)
 
 Action = Annotated[Basics | Answer | Skip | Done | Checkpoint | Caption | PhotosDone | Avoid
-                   | Target | Vibe | Choose | MoreIdeas | Feedback | Revert | Accept | Publish | NewEditLink,
+                   | Target | Vibe | Choose | MoreIdeas | Feedback | Revert | Accept | Publish | NewEditLink | EditTexts,
                    Field(discriminator="type")]
 
 
