@@ -7,6 +7,8 @@
     uv run python -m yaadein.curator reject <id> [reason]
     uv run python -m yaadein.curator stable             candidates with enough verified uses
     uv run python -m yaadein.curator promote <ref>      a candidate becomes stable
+    uv run python -m yaadein.curator prune              components worth retiring, and why
+    uv run python -m yaadein.curator deprecate <ref>    retire one (gifts that use it keep working)
 
 **Candidates:** Author attempts that passed with a judge score of at least MIN_SCORE; per component name, the best
 one (highest score, then a gift that passed verification, then the latest).
@@ -204,6 +206,42 @@ async def promote(ref: str, models: retrieval.Embedders | None = None) -> None:
     kind, name = c.id.split(":", 1)[1].split("/")
     path = KIT / kind / name / str(c.version) / "component.json"
     path.write_text(kit.dump(c.model_copy(update={"status": "stable"})) + "\n")
+    kit.catalogue.cache_clear()
+    await retrieval.sync_seed(models)
+    retrieval.reset()
+
+
+NEVER_CHOSEN = 20       # shown in this many searches and never chosen: probably not useful
+CONTRADICTED = 3        # contradicted at least this often, and more often than verified
+
+
+async def prune_candidates() -> list[tuple[str, str]]:
+    """Kit components worth retiring, with the reason. We decide each (deprecate)."""
+    rows = {r["ref"]: r for r in await db.fetch(
+        "SELECT ref, id, version, status, shown, chosen, contradicted, verified_uses FROM kit_components "
+        "WHERE status IN ('candidate', 'stable')")}
+    out = []
+    for ref, r in sorted(rows.items()):
+        if r["shown"] >= NEVER_CHOSEN and r["chosen"] == 0:
+            out.append((ref, f"shown in {r['shown']} searches, never chosen"))
+        elif r["contradicted"] >= CONTRADICTED and r["contradicted"] > r["verified_uses"]:
+            out.append((ref, f"contradicted {r['contradicted']} times, verified {r['verified_uses']}"))
+        else:
+            newer = [x for x in rows.values() if x["id"] == r["id"] and x["status"] == "stable"
+                     and str(x["version"]).isdigit() and str(r["version"]).isdigit() and int(x["version"]) > int(r["version"])]
+            if newer:
+                out.append((ref, f"superseded by {newer[0]['ref']}"))
+    return out
+
+
+async def deprecate(ref: str, models: retrieval.Embedders | None = None) -> None:
+    """Retire a kit component: retrieval stops offering it; gifts that use it keep working (they pin it)."""
+    c = kit.catalogue().get(ref)
+    if c is None or c.status not in ("candidate", "stable"):
+        raise CuratorError(f"{ref} isn't a candidate or stable component in the kit")
+    kind, name = c.id.split(":", 1)[1].split("/")
+    path = KIT / kind / name / str(c.version) / "component.json"
+    path.write_text(kit.dump(c.model_copy(update={"status": "deprecated"})) + "\n")
     kit.catalogue.cache_clear()
     await retrieval.sync_seed(models)
     retrieval.reset()

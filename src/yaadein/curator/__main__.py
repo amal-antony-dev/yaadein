@@ -23,6 +23,9 @@ async def main(argv: list[str]) -> None:
     sub.add_parser("stable")
     pr = sub.add_parser("promote")
     pr.add_argument("ref")
+    sub.add_parser("prune")
+    dp = sub.add_parser("deprecate")
+    dp.add_argument("ref")
     rj = sub.add_parser("reject")
     rj.add_argument("id", type=int)
     rj.add_argument("reason", nargs="?")
@@ -58,6 +61,12 @@ async def main(argv: list[str]) -> None:
         elif a.cmd == "promote":
             await C.promote(a.ref)
             print("stable:", a.ref)
+        elif a.cmd == "prune":
+            rows = await C.prune_candidates()
+            print("\n".join(f"{ref}  ({why})" for ref, why in rows) or "nothing to retire")
+        elif a.cmd == "deprecate":
+            await C.deprecate(a.ref)
+            print("deprecated:", a.ref)
         elif a.cmd == "reject":
             await C.reject(a.id, a.reason)
             print("rejected")
