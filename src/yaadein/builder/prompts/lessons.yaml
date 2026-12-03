@@ -14,3 +14,7 @@ hint_off_screen: >-
 text_off_screen: >-
   On a phone, a text pinned to an anchor near the edge of the view can run off; screen.top / screen.bottom are
   always safe for longer lines.
+cramped: >-
+  A camera that ends inside a tight place (between train seats, behind a pillar) fills the frame with whatever is
+  next to it: end at the spot's framed view, or further back, with a clear line to the object (Rohan & Kavu eval,
+  2026-12-02: a pillar filled 34-43% of the view).

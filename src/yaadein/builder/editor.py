@@ -22,7 +22,7 @@ OBJECTIVES = [   # (heading, rules), in the order to fix them
     ("What breaks the gift", {"console_error", "outside_request", "no_start", "stuck", "camera_never_settles",
                               "prop_missing", "no_hint", "dead_interaction", "text_missing", "text_wrong",
                               "no_ending"}),
-    ("Framing", {"hint_off_screen", "out_of_frame", "hidden", "too_small"}),
+    ("Framing", {"hint_off_screen", "out_of_frame", "hidden", "cramped", "too_small"}),
     ("Texts", {"text_off_screen", "text_too_many_lines"}),
 ]
 

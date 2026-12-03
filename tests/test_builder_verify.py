@@ -15,6 +15,7 @@ from yaadein.builder.steps import STEP_HANDLERS
 from yaadein.builder.verifier import playthrough as PT
 from yaadein.core import llm as llm_client
 from yaadein.core import storage
+from yaadein.core.db.repo import Q
 from test_builder_design import FakeModel
 from test_builder_letter import GOOD, scripted  # noqa: F401 (fixture)
 from test_builder_script import scene_answer
@@ -96,7 +97,7 @@ OFF = Issue(path="scene1", rule="out_of_frame", message="when the camera settles
 async def test_a_flagged_scene_is_rewritten_with_the_findings_then_passes(written, monkeypatch):
     n = len(written.state.scenes)
     played = fake_plays(monkeypatch, [report(OFF), report(shots=[written.shot])])
-    fake = FakeModel([scene_answer(0, n == 1)])
+    fake = FakeModel([scene_answer(0, n == 1), {"matches": False, "score": 2, "missing": ["the train window"]}])
     monkeypatch.setattr(llm_client, "complete_json", fake)
     await V.step(written)
     prompt = fake.calls[0]["messages"][0]["content"]
@@ -104,7 +105,9 @@ async def test_a_flagged_scene_is_rewritten_with_the_findings_then_passes(writte
     assert len(played) == 2 and played[0]["target"] == "both"
     assert written.state.scenes[0].issues[0].rule == "out_of_frame"
     r = written.state.report
-    assert r.ok and r.findings == [] and r.screenshots == [f"builds/{written.build_id}/screens/phone-scene1.png"]
+    assert r.ok and r.screenshots == [f"builds/{written.build_id}/screens/phone-scene1.png"]
+    assert [(f.path, f.rule) for f in r.findings] == [("storyboard:scene1", "storyboard")]   # advisory only
+    assert "the train window" in r.findings[0].message
     assert written.stored[r.screenshots[0]] == b"png"
 
 
@@ -138,3 +141,19 @@ async def test_a_rewrite_that_breaks_the_rules_keeps_the_old_scene(written, monk
 async def test_texts_must_be_written_first(scripted):  # noqa: F811
     with pytest.raises(O.BuildFailed, match="texts"):
         await V.step(scripted)
+
+
+def test_a_cramped_view_is_a_framing_finding():
+    assert "cramped" in rules({**VIEW, "clutter": 0.4})
+    assert "cramped" not in rules({**VIEW, "clutter": 0.09})
+
+
+async def test_variety_warns_when_a_gift_reuses_nearly_the_same_kit(written, database):  # noqa: F811
+    from yaadein.builder import inspector
+    other = await database.fetchval(                              # an earlier, finished gift's build
+        "INSERT INTO builds (gift_id, concept_id, status, step, state) VALUES ($1, $2, 'ready', 'preview', '{}') "
+        "RETURNING id", written.state.gift_id, written.state.concept_id)
+    refs = {"kit:env/train_interior@1", "kit:prop/snack_packet@1", "kit:text/letter@1"}
+    await database.execute(Q.record_kit_uses, other, sorted(refs))
+    assert [f.rule for f in await inspector.variety(written.build_id, refs)] == ["similar_gift"]
+    assert await inspector.variety(written.build_id, {"kit:env/balcony@1"}) == []

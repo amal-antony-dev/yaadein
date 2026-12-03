@@ -26,6 +26,8 @@ def test_the_hand_built_gift_plays_clean(dist, tmp_path):
     assert r.findings == [], r.findings
     assert len(r.screenshots) == 2 * (len(json.loads((GIFT / "scene.json").read_text())["scenes"]) + 1)
     assert r.framing["phone/train/snack"]["seen"] >= 6
+    assert 0 < r.loaded["phone"] < PT.MAX_BYTES, r.loaded                  # the whole gift, within budget
+    print("loaded", r.loaded)
 
 
 def test_a_camera_pointed_away_is_caught(dist, tmp_path):

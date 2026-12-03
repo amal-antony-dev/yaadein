@@ -12,6 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // written by the Author), bundled into that gift's player only.
 const kitDir = path.resolve(process.env.KIT_DIR ?? path.resolve(here, "../../library/kit"));
 const giftDir = process.env.GIFT_KIT ? path.resolve(process.env.GIFT_KIT) : null;
+if (giftDir && !fs.existsSync(giftDir)) throw new Error(`GIFT_KIT ${giftDir} doesn't exist: no gift component would load`);
 const outDir = path.resolve(here, "../src/kit/components");
 const out = path.resolve(here, "../src/kit/registry.generated.ts");
 

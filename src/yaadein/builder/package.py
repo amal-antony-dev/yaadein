@@ -14,7 +14,7 @@ The publisher publishes exactly this: the scene, the texts and the player that p
 import asyncio
 import json
 
-from yaadein.builder import verify
+from yaadein.builder import inspector, verify
 from yaadein.builder.orchestrator import BuildFailed, StepContext
 from yaadein.builder.player_build import components_dir
 from yaadein.builder.script import assemble
@@ -61,6 +61,7 @@ async def step(ctx: StepContext) -> None:
     if own.is_dir():                            # the gift's own components travel with it (the publisher checks them)
         await asyncio.to_thread(storage.put_tree, f"{pre}/components", own)
     kit_refs = sorted(r for r in used_refs(script) if r.startswith("kit:"))
+    report.findings += await inspector.variety(ctx.build_id, set(kit_refs))   # advisory, kept in the report
     await db.execute(Q.record_kit_uses, ctx.build_id, kit_refs)     # a verified use of each (the curator's stable rule)
     await db.execute(Q.refresh_kit_use_counts, kit_refs)
     ctx.state.package = pre

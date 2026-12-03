@@ -31,7 +31,10 @@ BLOCKING = {"no_start", "stuck", "camera_never_settles", "prop_missing", "no_hin
             "dead_interaction", "text_missing", "text_wrong", "no_ending", "console_error", "outside_request"}
 MIN_ON_SCREEN = 6 / 9         # of the prop's 9 sample points
 MIN_SEEN = 5 / 9
-MIN_HEIGHT = 0.06             # share of the screen height
+MIN_HEIGHT = 0.06
+MAX_BYTES = 5_000_000         # the whole gift, streamed (DESIGN.md §5: ~3-5 MB)
+MAX_CLUTTER = 0.25            # share of the view blocked by something much nearer than the prop. Calibrated: the
+                              # hand-built gift 0-0.09; the eval gift's train scene with a pillar in front 0.34-0.43             # share of the screen height
 IGNORED_CONSOLE = ("WebGL", "GPU stall", "GL_CLOSE_PATH_NV")
 
 TEXT_BOX = """(id) => {
@@ -49,6 +52,7 @@ class PlayReport:
     findings: list[Issue] = field(default_factory=list)
     screenshots: list[Path] = field(default_factory=list)
     framing: dict[str, dict] = field(default_factory=dict)     # "phone/scene1/snack" -> propView numbers
+    loaded: dict[str, int] = field(default_factory=dict)       # viewport -> bytes the gift loaded, start to end
 
     @property
     def blocking(self) -> list[Issue]:
@@ -71,6 +75,10 @@ def framing_issues(scene_id: str, prop: str, view: dict | None, label: str) -> l
         out.append(Issue(path=f"{scene_id}:{label}:{prop}", rule="hidden", message=(
             f"when the camera settles, '{prop}' is hidden behind something ({view['seen']} of {n} "
             f"points visible): move the camera so nothing stands between it and the prop")))
+    if view.get("clutter", 0) > MAX_CLUTTER:
+        out.append(Issue(path=f"{scene_id}:{label}:{prop}", rule="cramped", message=(
+            f"when the camera settles, something much nearer than '{prop}' fills {view['clutter']:.0%} of the "
+            f"view: move the camera past it, or come at '{prop}' from another side")))
     if view["height"] < MIN_HEIGHT:
         out.append(Issue(path=f"{scene_id}:{label}:{prop}", rule="too_small", message=(
             f"when the camera settles, '{prop}' fills only {view['height']:.0%} of the screen's height: "
@@ -95,7 +103,7 @@ def text_issues(scene_id: str, text_id: str, box: dict | None, want: dict, label
     return out
 
 
-async def _serve(route, gift: Path, dist: Path, outside: list[str]) -> None:
+async def _serve(route, gift: Path, dist: Path, outside: list[str], sizes: dict[str, int] | None = None) -> None:
     url = urlparse(route.request.url)
     if url.hostname != HOST:
         outside.append(route.request.url)
@@ -107,6 +115,8 @@ async def _serve(route, gift: Path, dist: Path, outside: list[str]) -> None:
     if not f.is_relative_to(base.resolve()) or not f.is_file():
         await route.fulfill(status=404, body="")
         return
+    if sizes is not None:
+        sizes[path] = f.stat().st_size
     await route.fulfill(path=str(f))
 
 
@@ -119,7 +129,8 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
     outside: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    await page.route("**/*", lambda r: _serve(r, gift, dist, outside))
+    sizes: dict[str, int] = {}
+    await page.route("**/*", lambda r: _serve(r, gift, dist, outside, sizes))
 
     async def wait(js: str, timeout: float) -> bool:
         try:
@@ -200,6 +211,12 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
         await page.screenshot(path=str(shot))
         report.screenshots.append(shot)
     finally:
+        total = sum(sizes.values())
+        report.loaded[label] = total
+        if total > MAX_BYTES:
+            add(Issue(path=f"gift:{label}", rule="too_heavy", message=(
+                f"the gift loads {total / 1e6:.1f} MB (budget {MAX_BYTES / 1e6:.0f} MB): biggest files "
+                + ", ".join(f"{k} ({v / 1e6:.1f} MB)" for k, v in sorted(sizes.items(), key=lambda x: -x[1])[:3]))))
         for url in list(dict.fromkeys(outside))[:3]:
             add(Issue(path=f"gift:{label}", rule="outside_request", message=f"the gift asks another host for {url}"))
         for e in list(dict.fromkeys(e for e in errors if not any(s in e for s in IGNORED_CONSOLE)))[:3]:

@@ -15,7 +15,7 @@ import logging
 import tempfile
 from pathlib import Path
 
-from yaadein.builder import player_build
+from yaadein.builder import inspector, player_build
 from yaadein.builder import script as S
 from yaadein.builder.player_build import components_dir
 from yaadein.builder.design import GiftDesign
@@ -113,7 +113,13 @@ async def step(ctx: StepContext) -> None:
             key = f"builds/{ctx.build_id}/screens/{shot.name}"
             storage.put(key, shot.read_bytes())
             keys.append(key)
+        advisory = []
+        if not report.blocking:   # the inspector's storyboard check: advisory, on the final play-through's phone shots
+            shots = {p.name: p for p in report.screenshots}
+            advisory = await inspector.storyboard(ctx, [
+                (f"scene{i + 1}", sd, shots.get(f"phone-scene{i + 1}.png", Path("/nonexistent")))
+                for i, sd in enumerate(design.scenes)])
 
-    ctx.state.report = VerifyReport(ok=not report.blocking, findings=report.findings, screenshots=keys)
+    ctx.state.report = VerifyReport(ok=not report.blocking, findings=report.findings + advisory, screenshots=keys)
     if report.blocking:
         raise BuildFailed("verify: " + "; ".join(f.message for f in report.blocking[:3]))

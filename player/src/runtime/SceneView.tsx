@@ -100,8 +100,18 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
         if (!hit || inside(hit.object) || hit.distance > dist - 0.05) seen++;
       }
       const c = centre.clone().project(camera);
+      // clutter: of a 7 x 5 grid of rays across the view, the share that hit something much nearer than the prop
+      // (a seat back, a pillar filling half the frame): the verifier's "cramped" check
+      const near = eye.distanceTo(centre) * 0.6;
+      let blocked = 0, rays = 0;
+      for (let gx = 0; gx < 7; gx++) for (let gy = 0; gy < 5; gy++) {
+        rays++;
+        ray.setFromCamera(new THREE.Vector2(-0.9 + (gx * 1.8) / 6, -0.9 + (gy * 1.8) / 4), camera);
+        ray.far = near;
+        if (ray.intersectObjects(world.children, true).some((h) => solid(h.object) && !inside(h.object))) blocked++;
+      }
       return { x: ((c.x + 1) / 2) * size.width, y: ((1 - c.y) / 2) * size.height, points: points.length, onScreen, seen,
-               height: Math.max(0, bottom - top) / 2 };
+               height: Math.max(0, bottom - top) / 2, clutter: blocked / rays };
     };
   }, [ready, camera, size, scene, anchors, world]);
 

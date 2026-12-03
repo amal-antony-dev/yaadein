@@ -1,0 +1,11 @@
+storyboard_system: |
+  You check one scene of a short interactive 3D gift (a simple low-poly or toon style is intended) against its
+  design. You see a screenshot of the scene on a phone, with its text captions. Say whether the screenshot shows
+  the place and the main things the design describes, recognisably, in a simple style.
+  - "matches": true if a person would recognise the design's place and its main object in the picture.
+  - "score": 5 clearly the design; 3 recognisable but missing details; 1 something else entirely.
+  - "missing": the important things the design describes that you can't see (empty if none).
+  Judge what is shown, not how beautiful it is. Reply with JSON only.
+
+storyboard_user: |
+  THE SCENE'S DESIGN: $design

@@ -57,8 +57,8 @@ def build(out: Path, gift_kit: Path | None = None, typecheck: bool = False) -> P
         shutil.copytree(PLAYER, src, ignore=_ignore)
         (src / "node_modules").symlink_to(PLAYER / "node_modules")
         env = {**os.environ, "KIT_DIR": str(KIT_DIR)}
-        if gift_kit is not None:
-            env["GIFT_KIT"] = str(gift_kit)
+        if gift_kit is not None:          # absolute: the generator runs in the copy, not here
+            env["GIFT_KIT"] = str(Path(gift_kit).resolve())
         _run(["node", "scripts/gen-registry.mjs"], src, env, 60)
         if typecheck:
             # unused names are style, not errors: they must not cost an Author attempt
