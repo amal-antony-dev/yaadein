@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     polypizza_key: str = ""                        # kit-building only (core/polypizza.py), never at gift runtime
+    retrieval_learning: bool = False               # ranking uses outcomes (retrieval/learning.py); on only after evals
     author_sources_models: bool = True             # the Author may get Poly Pizza models (builder/sourcer.py); needs the key
     gemini_model: str = "gemini-3.1-flash-lite"   # interviewer (locked 2026-11-22)
     # Concept stage on Groq's free tier (2026-11-23, English only for now). Each role uses a DIFFERENT model so

@@ -19,7 +19,7 @@ from functools import lru_cache
 from typing import Protocol
 
 from yaadein.core import kit
-from yaadein.core.config import ROOT
+from yaadein.core.config import ROOT, settings
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 from yaadein.core.schemas.scene import KitComponent
@@ -35,7 +35,7 @@ COLLECTION = "kit"
 
 # ---- the card -----------------------------------------------------------------------------------------------------
 
-def card(c: KitComponent) -> str:
+def card(c: KitComponent, aliases: list[str] | None = None) -> str:
     """What a component is, in words a search can match against a designed element. Made by code from its metadata."""
     parts = [f"{c.kind}: {c.description.strip().rstrip('.')}"]
     if c.shows:
@@ -51,6 +51,8 @@ def card(c: KitComponent) -> str:
         parts.append("spots " + ", ".join(p.replace("_", " ").replace(".", " ") for p in places))
     if c.footprint:
         parts.append(f"about {c.footprint[0]:.2f} x {c.footprint[1]:.2f} m")
+    if aliases:                       # learned: generic phrases it was verified for (only with retrieval_learning)
+        parts.append("also used for " + "; ".join(aliases))
     return ". ".join(parts)
 
 
@@ -100,11 +102,15 @@ async def sync_seed(models: Embedders | None = None) -> int:
     models = models or local_models()
     kit.catalogue.cache_clear()
     rows = {r["ref"]: r for r in await db.fetch(Q.list_kit_cards)}
+    learn = settings().retrieval_learning
+
+    def text(c: KitComponent) -> str:
+        return card(c, list(rows[c.ref]["aliases"]) if learn and c.ref in rows else None)
     changed = [c for c in kit.catalogue().values() if c.id.startswith("kit:")
-               and (c.ref not in rows or rows[c.ref]["card"] != card(c) or rows[c.ref]["status"] != c.status)]
+               and (c.ref not in rows or rows[c.ref]["card"] != text(c) or rows[c.ref]["status"] != c.status)]
     if not changed:
         return 0
-    texts = [card(c) for c in changed]
+    texts = [text(c) for c in changed]
     dense, sparse = models.dense(texts), models.sparse(texts)
     async with db.acquire() as conn, conn.transaction():
         for c, text, d, (si, sv) in zip(changed, texts, dense, sparse):
@@ -128,6 +134,8 @@ class Index:
     models: Embedders
     client: object = None
     cards: dict[str, str] = field(default_factory=dict)
+    stats: dict = field(default_factory=dict)        # ref -> track record (retrieval learning)
+    pairs: dict = field(default_factory=dict)        # (kind, phrase, ref) -> contradictions
 
     async def build(self) -> int:
         from qdrant_client import QdrantClient, models as qm
@@ -143,6 +151,8 @@ class Index:
                 payload={"ref": r["ref"], "kind": r["kind"], "status": r["status"],
                          "styles": r["meta"].get("styles") or []}) for i, r in enumerate(rows)])
         self.client, self.cards = client, {r["ref"]: r["card"] for r in rows}
+        from yaadein.retrieval import learning
+        self.stats, self.pairs = await learning.load()
         return len(rows)
 
     def search(self, query: str, kind: str, style: str | None = None, k: int | None = None) -> list[Hit]:
@@ -162,8 +172,12 @@ class Index:
         refs = [p.payload["ref"] for p in res]
         if not refs:
             return []
-        scores = self.models.rerank(query, [self.cards[r] for r in refs])
-        ranked = sorted(zip(refs, scores), key=lambda x: -x[1])[:k]
+        scores = [float(x) for x in self.models.rerank(query, [self.cards[r] for r in refs])]
+        if settings().retrieval_learning:
+            from yaadein.retrieval import learning
+            ranked = learning.adjust(list(zip(refs, scores)), kind, query, self.stats, self.pairs, k)
+        else:
+            ranked = sorted(zip(refs, scores), key=lambda x: -x[1])[:k]
         return [Hit(ref=r, score=float(s), card=self.cards[r]) for r, s in ranked]
 
 

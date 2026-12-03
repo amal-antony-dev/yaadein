@@ -404,8 +404,24 @@ CREATE TABLE public.kit_components (
     judge_score real,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    shown integer DEFAULT 0 NOT NULL,
+    chosen integer DEFAULT 0 NOT NULL,
+    contradicted integer DEFAULT 0 NOT NULL,
+    aliases text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT kit_components_kind_check CHECK ((kind = ANY (ARRAY['env'::text, 'prop'::text, 'fx'::text, 'cam'::text, 'text'::text, 'transition'::text, 'music'::text]))),
     CONSTRAINT kit_components_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'candidate'::text, 'stable'::text, 'deprecated'::text])))
+);
+
+--
+-- Name: kit_pair_stats; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kit_pair_stats (
+    kind text NOT NULL,
+    phrase text NOT NULL,
+    ref text NOT NULL,
+    verified integer DEFAULT 0 NOT NULL,
+    contradicted integer DEFAULT 0 NOT NULL
 );
 
 --
@@ -479,6 +495,43 @@ CREATE TABLE public.published_gifts (
     CONSTRAINT published_gifts_lock_kind_check CHECK ((lock_kind = ANY (ARRAY['question'::text, 'password'::text]))),
     CONSTRAINT published_gifts_status_check CHECK ((status = ANY (ARRAY['publishing'::text, 'live'::text, 'failed'::text, 'deleted'::text])))
 );
+
+--
+-- Name: retrieval_log; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.retrieval_log (
+    id bigint NOT NULL,
+    build_id bigint NOT NULL,
+    scene integer NOT NULL,
+    element text NOT NULL,
+    kind text NOT NULL,
+    query text NOT NULL,
+    shown jsonb NOT NULL,
+    chosen text,
+    verdict text NOT NULL,
+    outcome text,
+    outcome_rule text,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT retrieval_log_outcome_check CHECK ((outcome = ANY (ARRAY['verified'::text, 'contradicted'::text])))
+);
+
+--
+-- Name: retrieval_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.retrieval_log_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: retrieval_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.retrieval_log_id_seq OWNED BY public.retrieval_log.id;
 
 --
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
@@ -601,6 +654,12 @@ ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id
 ALTER TABLE ONLY public.kit_proposals ALTER COLUMN id SET DEFAULT nextval('public.kit_proposals_id_seq'::regclass);
 
 --
+-- Name: retrieval_log id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.retrieval_log ALTER COLUMN id SET DEFAULT nextval('public.retrieval_log_id_seq'::regclass);
+
+--
 -- Name: unlock_attempts id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -698,6 +757,13 @@ ALTER TABLE ONLY public.kit_components
     ADD CONSTRAINT kit_components_pkey PRIMARY KEY (ref);
 
 --
+-- Name: kit_pair_stats kit_pair_stats_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kit_pair_stats
+    ADD CONSTRAINT kit_pair_stats_pkey PRIMARY KEY (kind, phrase, ref);
+
+--
 -- Name: kit_proposals kit_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -717,6 +783,20 @@ ALTER TABLE ONLY public.kit_uses
 
 ALTER TABLE ONLY public.published_gifts
     ADD CONSTRAINT published_gifts_pkey PRIMARY KEY (code);
+
+--
+-- Name: retrieval_log retrieval_log_build_id_scene_element_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.retrieval_log
+    ADD CONSTRAINT retrieval_log_build_id_scene_element_key UNIQUE (build_id, scene, element);
+
+--
+-- Name: retrieval_log retrieval_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.retrieval_log
+    ADD CONSTRAINT retrieval_log_pkey PRIMARY KEY (id);
 
 --
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -965,6 +1045,13 @@ ALTER TABLE ONLY public.kit_uses
 
 ALTER TABLE ONLY public.published_gifts
     ADD CONSTRAINT published_gifts_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE SET NULL;
+
+--
+-- Name: retrieval_log retrieval_log_build_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.retrieval_log
+    ADD CONSTRAINT retrieval_log_build_id_fkey FOREIGN KEY (build_id) REFERENCES public.builds(id) ON DELETE CASCADE;
 
 --
 -- Name: unlock_attempts unlock_attempts_code_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -

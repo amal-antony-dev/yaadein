@@ -29,6 +29,7 @@ from yaadein.core.schemas.scene import Scene
 
 log = logging.getLogger(__name__)
 MAX_ROUNDS = 2
+CONTRADICTS = {"prop_missing", "hidden", "out_of_frame", "too_small", "cramped", "dead_interaction", "no_hint"}
 _player: Path | None = None
 _player_lock = asyncio.Lock()
 
@@ -120,6 +121,11 @@ async def step(ctx: StepContext) -> None:
                 (f"scene{i + 1}", sd, shots.get(f"phone-scene{i + 1}.png", Path("/nonexistent")))
                 for i, sd in enumerate(design.scenes)])
 
+    from yaadein.retrieval import learning
+    for f in report.findings:        # retrieval learning: a problem with an element contradicts its chosen component
+        bits = f.path.split(":")
+        if len(bits) == 3 and f.rule in CONTRADICTS:
+            await learning.contradicted(ctx.build_id, bits[2], f.rule)
     ctx.state.report = VerifyReport(ok=not report.blocking, findings=report.findings + advisory, screenshots=keys)
     if report.blocking:
         raise BuildFailed("verify: " + "; ".join(f.message for f in report.blocking[:3]))

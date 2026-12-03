@@ -5,7 +5,7 @@ ON CONFLICT (ref) DO UPDATE SET status = EXCLUDED.status, card = EXCLUDED.card, 
     location = EXCLUDED.location, dense = EXCLUDED.dense, sparse = EXCLUDED.sparse, updated_at = now();
 
 -- name: list_kit_cards
-SELECT ref, card, status FROM kit_components;
+SELECT ref, card, status, aliases FROM kit_components;
 
 -- name: list_kit_index
 -- everything the search index holds (drafts and deprecated ones are filtered at search time)

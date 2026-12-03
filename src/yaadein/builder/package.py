@@ -63,6 +63,8 @@ async def step(ctx: StepContext) -> None:
     kit_refs = sorted(r for r in used_refs(script) if r.startswith("kit:"))
     report.findings += await inspector.variety(ctx.build_id, set(kit_refs))   # advisory, kept in the report
     await db.execute(Q.record_kit_uses, ctx.build_id, kit_refs)     # a verified use of each (the curator's stable rule)
+    from yaadein.retrieval import learning
+    await learning.verified(ctx.build_id, [gift[k] for k in ("sender_name", "recipient_name", "nickname") if gift[k]])
     await db.execute(Q.refresh_kit_use_counts, kit_refs)
     ctx.state.package = pre
 

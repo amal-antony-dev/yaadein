@@ -74,7 +74,7 @@ def find_kit_candidates(kind: str) -> list[KitComponent]:
     return [c for c in kit.catalogue().values() if c.kind == kind and c.status in ("stable", "candidate")]
 
 
-async def candidates(scene: SceneDesign, style: str) -> dict[str, list[KitComponent]]:
+async def candidates(scene: SceneDesign, style: str, log: list[dict] | None = None) -> dict[str, list[KitComponent]]:
     """Per role, the kit components worth showing for this scene (M4): for each element, the top retrieved ones
     (retrieval.Index.search), merged. Cameras are few: all of them. No index (the kit table isn't synced): all."""
     from yaadein import retrieval
@@ -88,6 +88,9 @@ async def candidates(scene: SceneDesign, style: str) -> dict[str, list[KitCompon
         if role == "camera":
             continue
         hits = await asyncio.to_thread(ix.search, what, KIND[role], style)
+        if log is not None:             # what retrieval showed for this element (retrieval learning)
+            log.append({"element": eid, "kind": KIND[role], "query": what,
+                        "shown": [{"ref": h.ref, "rank": r, "score": round(h.score, 3)} for r, h in enumerate(hits, 1)]})
         found = [cat[h.ref] for h in hits if h.ref in cat]
         out.setdefault(role, [])
         out[role] += [c for c in found if c not in out[role]]
@@ -323,9 +326,10 @@ def prompt(scene: SceneDesign, style: str, planned: dict[str, str] | None = None
 
 
 async def match_scene(ctx: StepContext, index: int, scene: SceneDesign, style: str, names: list[str],
-                      planned: dict[str, str] | None = None) -> SceneMatch:
-    """planned: briefs from earlier scenes (name -> what), so the same thing keeps the same name and merges."""
-    system, user = prompt(scene, style, planned, await candidates(scene, style))
+                      planned: dict[str, str] | None = None, log: list[dict] | None = None) -> SceneMatch:
+    """planned: briefs from earlier scenes (name -> what), so the same thing keeps the same name and merges.
+    log: filled with what retrieval showed per element."""
+    system, user = prompt(scene, style, planned, await candidates(scene, style, log))
     model = settings().matcher_model
     messages = [{"role": "user", "content": user}]
     last = {"raw": ""}
@@ -359,12 +363,21 @@ async def step(ctx: StepContext) -> None:
     names = [brief.basics.get(k) or "" for k in ("sender_name", "recipient_name", "nickname")]
     kit.catalogue.cache_clear()          # components built by hand since the process started count
     matches, planned = [], {}
+    from yaadein.retrieval import learning
     for i, scene in enumerate(design.scenes):   # one scene at a time: the small model's free-tier limits
+        log: list[dict] = []
         try:
-            m = await match_scene(ctx, i, scene, design.theme.style, names, planned)
+            m = await match_scene(ctx, i, scene, design.theme.style, names, planned, log)
         except StepFailed as e:
             raise BuildFailed(f"match: scene {i} still breaks rules after repairs ({e})") from None
         matches.append((i, m))
+        verdicts = {v.element: v for v in m.verdicts}
+        for entry in log:                # retrieval learning: what was shown, what the Matcher chose
+            v = verdicts.get(entry["element"])
+            if v is not None:
+                await learning.record_search(ctx.build_id, i, entry["element"], entry["kind"], entry["query"],
+                                             entry["shown"], v.component if v.verdict in ("fits", "almost") else None,
+                                             v.verdict)
         planned.update({v.brief.name: v.brief.what for v in m.verdicts if v.brief and v.brief.name not in planned})
     briefs, uses = plan_components(matches, design)
     for i, m in matches:   # each verdict remembers which component it will be built as (for the script step)
