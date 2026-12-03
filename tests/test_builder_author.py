@@ -132,7 +132,7 @@ def fake_render(monkeypatch, findings_per_call: list[list[Issue]]):
         out.mkdir(parents=True, exist_ok=True)
         return out
 
-    async def render(gift, dist, out, kind, name, animated):
+    async def render(gift, dist, out, kind, name, animated, surfaces=None):
         out.mkdir(parents=True, exist_ok=True)
         for f in ("before.png", "after.png"):
             (out / f).write_bytes(b"png")
@@ -193,14 +193,63 @@ async def test_bad_code_never_reaches_the_browser(ctx, monkeypatch):
     assert len(builds) == 1 and ctx.state.components["paper_lantern"].ref.endswith("@draft2")
 
 
-async def test_environments_and_unbuildable_components_wait_for_us(ctx, monkeypatch):
-    ctx.state.components["night_train"] = ComponentState(brief=ComponentBrief(id="night_train", kind="env", what="x y z w"))
-    fake_render(monkeypatch, [[]])
-    monkeypatch.setattr(llm_client, "complete_json", FakeModel([reply(), GOOD_JUDGE]))
+async def test_an_environment_no_author_could_build_waits_for_us(ctx, monkeypatch):
+    ctx.state.components = {"night_train": ComponentState(brief=ComponentBrief(
+        id="night_train", kind="env", what="inside a night train carriage", anchors={"seat_left": "where a prop sits"}))}
+    fake_render(monkeypatch, [])
+    bad = reply(code=ENV_CODE, anchors=[])                       # declares no anchors: fails the code checks
+    monkeypatch.setattr(llm_client, "complete_json", FakeModel([bad] * A.MAX_ATTEMPTS))
     with pytest.raises(O.Pause, match="night_train"):
         await A.build_components(ctx)
-    assert ctx.state.components["paper_lantern"].status == "done"
     assert ctx.state.components["night_train"].status == "by_hand"
+
+
+ENV_CODE = '''import { Anchor, StyledMaterial, type EnvProps } from "@yaadein/runtime";
+export default function Carriage(_: EnvProps) {
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2}><planeGeometry args={[3, 8]} /><StyledMaterial role="floor" /></mesh>
+      <Anchor name="start" position={[0, 1.6, 3]} />
+      <Anchor name="seat_left" position={[-0.8, 0.7, 0]} />
+      <Anchor name="seat_left.view" position={[0.3, 1.3, 1.2]} />
+    </group>
+  );
+}
+'''
+ENV_ANCHORS = [{"name": "start", "kind": "viewpoint"}, {"name": "seat_left", "kind": "surface", "size": [0.5, 0.4]},
+               {"name": "seat_left.view", "kind": "viewpoint"}]
+ENV_BRIEF = ComponentBrief(id="night_train", kind="env", what="inside a night train carriage with facing seats",
+                           anchors={"seat_left": "a table top by the left seat"})
+
+
+def env_rules(**override) -> list[str]:
+    out = {"description": "A train carriage at night.", "params": [], "anchors": ENV_ANCHORS,
+           "shows": ["facing seats", "a small table", "windows"], "code": ENV_CODE, **override}
+    return [i.rule for i in A.code_issues(A.AuthorOut.model_validate(out), ENV_BRIEF, "env")]
+
+
+def test_a_good_environment_passes_the_code_checks():
+    assert env_rules() == []
+
+
+@pytest.mark.parametrize("override, rule", [
+    ({"anchors": ENV_ANCHORS + [{"name": "window", "kind": "point"}]}, "anchor_unregistered"),
+    ({"anchors": [a for a in ENV_ANCHORS if a["kind"] != "surface"]}, "anchor_missing"),
+    ({"anchors": [{**ENV_ANCHORS[0]}, {**ENV_ANCHORS[1], "size": []}, ENV_ANCHORS[2]]}, "surface_size"),
+    ({"anchors": ENV_ANCHORS[:1] + [{"name": "bench.view", "kind": "viewpoint"}]}, "view_without_spot"),
+    ({"anchors": [ENV_ANCHORS[0], ENV_ANCHORS[2], {"name": "table", "kind": "surface", "size": [1, 1]}]}, "brief_anchor"),
+    ({"shows": ["seats"]}, "shows"),
+    ({"anchors": ENV_ANCHORS + [{"name": "Bad Name", "kind": "point"}]}, "anchor_name"),
+])
+def test_each_environment_rule_is_caught(override, rule):
+    assert rule in env_rules(**override)
+
+
+def test_an_environments_metadata_carries_its_anchors_and_what_it_shows():
+    out = A.AuthorOut.model_validate({"description": "x", "anchors": ENV_ANCHORS, "shows": ["a", "b", "c"], "code": ENV_CODE})
+    c = A.component("night_train", "env", "draft1", out)
+    assert c.anchors["seat_left"].size == (0.5, 0.4) and c.anchors["start"].kind == "viewpoint"
+    assert c.shows == ["a", "b", "c"] and c.footprint is None
 
 
 async def test_what_cant_be_built_is_left_out_unless_it_is_essential(ctx, monkeypatch):
@@ -266,3 +315,8 @@ def test_an_effect_author_sees_both_kinds_of_effect():
     fx = ComponentBrief(id="falling_rain", kind="fx", what="gentle rain falling across the scene")
     system, _ = A.prompt(fx, "fx", "low_poly")
     assert "kit:fx/glow_grow" in system and "kit:fx/fireflies" in system and "SCENE-WIDE" in system
+
+
+def test_an_environment_author_sees_the_anchor_rules_and_a_kit_place():
+    system, user = A.prompt(ENV_BRIEF, "env", "low_poly")
+    assert "kit:env/quiet_corridor" in system and "<Anchor name=" in system and "seat_left" in user

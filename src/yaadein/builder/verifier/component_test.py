@@ -39,9 +39,15 @@ def frame_for(footprint: list[float] | None) -> str:
     return "small" if size <= 0.45 else "medium" if size <= 1.1 else "large"
 
 
+PROBE = "kit:prop/snack_packet@1"   # a small known prop (0.15 x 0.1 m) placed on an environment's surfaces
+MAX_SURFACES = 3
+
+
 def test_gift(ref: str, kind: str, name: str, params: dict, animations: list[str], footprint: list[float] | None,
-              style: str) -> tuple[dict, dict]:
-    """The one-scene test gift: (scene.json, manifest.json) as plain dicts."""
+              style: str, anchors: dict | None = None) -> tuple[dict, dict]:
+    """The test gift: (scene.json, manifest.json) as plain dicts."""
+    if kind == "env":
+        return _env_gift(ref, params, anchors or {}, style)
     cues = [{"at": "start", "do": "camera", "use": "kit:cam/dolly@1", "from": "studio_start", "to": "plinth", "seconds": 1.5}]
     scene = {"id": "test", "title": "", "signature": True, "environment": {"use": STUDIO, "params": {"frame": frame_for(footprint)}}}
     if kind == "prop":
@@ -75,6 +81,29 @@ def test_gift(ref: str, kind: str, name: str, params: dict, animations: list[str
     return script, {"editables": {}}
 
 
+def _env_gift(ref: str, params: dict, anchors: dict, style: str) -> tuple[dict, dict]:
+    """One scene per surface (up to MAX_SURFACES): the place itself, a small known prop on that surface, and a camera
+    move to it. The first second shows the place from its first viewpoint (the overview for the judge)."""
+    kind_of = {n: (a.kind if hasattr(a, "kind") else a["kind"]) for n, a in anchors.items()}
+    views = [n for n, k in kind_of.items() if k == "viewpoint" and not n.endswith(".view")]
+    surfaces = [n for n, k in kind_of.items() if k == "surface"][:MAX_SURFACES]
+    scenes = []
+    for i, surface in enumerate(surfaces):
+        # aim as a script would: at the spot whose framed view (<spot>.view) the place provides, if any
+        spot = surface.rsplit(".", 1)[0] if "." in surface else surface
+        to = surface if f"{surface}.view" in kind_of else spot if f"{spot}.view" in kind_of else surface
+        cam = {"at": "start+1.5s", "do": "camera", "use": "kit:cam/dolly@1", "to": to, "seconds": 1.5}
+        if views:
+            cam["from"] = views[0]
+        scenes.append({"id": f"spot{i}", "title": "", "signature": i == len(surfaces) - 1,
+                       "environment": {"use": ref, "params": params},
+                       "props": [{"id": "probe", "use": PROBE, "at": surface, "params": {}}],
+                       "timeline": [cam, {"at": "camera_done", "do": "allow_continue"}]})
+    script = {"format": 1, "player": "0.1.0", "target": "both", "theme": {**THEME, "style": style},
+              "flow": "tap_to_continue", "scenes": scenes}
+    return script, {"editables": {}}
+
+
 MIN_PROP_CHANGE = 0.001   # share of the box around a prop that must change when it animates. Calibrated on the
                           # hand-built kit with the animation played before the hint (no highlight in the shots):
                           # snack packet flap 0.4%, tumblers' clink 2.7%, lamp brightening 77%; no motion: exactly 0.
@@ -105,7 +134,8 @@ def _prop_change(before: Path, after: Path, view: dict) -> float:
     return ImageStat.Stat(diff).mean[0] / 255
 
 
-async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animated: bool) -> ComponentReport:
+async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animated: bool,
+                 surfaces: list[str] | None = None) -> ComponentReport:
     from playwright.async_api import async_playwright
 
     out.mkdir(parents=True, exist_ok=True)
@@ -132,6 +162,8 @@ async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animat
             await page.goto(f"{ORIGIN}/index.html?quality={'high' if kind == 'fx' else 'low'}")
             if kind == "fx":
                 await _effect(page, wait, report, out, name)
+            elif kind == "env":
+                await _environment(page, wait, report, out, name, surfaces)
             else:
                 await _prop(page, wait, report, out, name, animated)
         finally:
@@ -193,6 +225,42 @@ def _browser_findings(report: ComponentReport, name: str, errors: list[str], out
         add(Issue(path=name, rule="outside_request", message=f"it asks another host for {url}: nothing may be loaded"))
     for e in list(dict.fromkeys(e for e in errors if not any(s in e for s in IGNORED_CONSOLE)))[:3]:
         add(Issue(path=name, rule="runtime_error", message=f"error in the browser: {e[:300]}"))
+
+
+async def _environment(page, wait, report: ComponentReport, out: Path, name: str, surfaces: list[str] | None) -> None:
+    """Each surface in turn: the place loads (every anchor registered), the camera reaches the spot, and the small
+    test prop placed there is drawn, on screen and not buried in the place's geometry."""
+    add = report.findings.append
+    for i, surface in enumerate(surfaces or []):
+        seen = await page.evaluate("window.__yaadein ? window.__yaadein.events.length : 0")
+        if not await wait(f"window.__yaadein && window.__yaadein.scene === 'spot{i}'", 30):
+            add(Issue(path=name, rule="no_start", message="the place never loaded (it threw an error?)"))
+            return
+        if i == 0:
+            await asyncio.sleep(0.9)              # the overview, before the camera moves (at 1.5 s)
+            report.before = out / "before.png"
+            await _shot(page, report.before)
+        if not await wait(f"window.__yaadein.events.slice({seen}).includes('camera_done')", 20):
+            add(Issue(path=name, rule="anchor_unregistered", message=(
+                "the place never finished loading: an anchor it declares is never registered with <Anchor>, or "
+                "the camera couldn't reach a spot")))
+            return
+        await asyncio.sleep(0.6)
+        view = await page.evaluate("() => window.__yaadein.propView && window.__yaadein.propView('probe')")
+        if i == 0:
+            report.after = out / "after.png"
+            await _shot(page, report.after)
+            report.view = view
+        if view is None or view["onScreen"] < 5 or view["seen"] < 5:
+            what = "not drawn" if view is None else f"{view['seen']}/9 visible"
+            add(Issue(path=name, rule="surface_unusable", message=(
+                f"a small object placed on the surface '{surface}' isn't visible when the camera moves to it "
+                f"({what}): the surface is buried in the place's geometry, floating, or facing away from the "
+                f"cameras; put the anchor exactly on top of the thing it stands for")))
+        try:
+            await page.click("[data-testid=continue]", timeout=8000)
+        except Exception:   # noqa: BLE001 (the last one leads to the ending)
+            pass
 
 
 async def _effect(page, wait, report: ComponentReport, out: Path, name: str) -> None:

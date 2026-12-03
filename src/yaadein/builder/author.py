@@ -38,11 +38,11 @@ from yaadein.core import harness, kit, llm, storage
 from yaadein.core.config import ROOT, settings
 from yaadein.core.db import pool as db
 from yaadein.core.prompts import load_prompts
-from yaadein.core.schemas.scene import KitComponent, Manifest, Script
+from yaadein.core.schemas.scene import Anchor, KitComponent, Manifest, Script
 
 log = logging.getLogger(__name__)
 P = load_prompts(Path(__file__).parent / "prompts" / "author.yaml")
-KINDS = ("prop", "fx")
+KINDS = ("prop", "fx", "env")
 MAX_ATTEMPTS = 4
 MAX_CODE = 12_000
 MAX_TOKENS = 4500           # Groq: its 8K tokens/minute must hold the prompt and the reply
@@ -51,7 +51,8 @@ WAIT = 180.0
 STYLES = ["low_poly", "toon", "pastel"]
 ROLES = "base, floor, wall, accent, text, wood, fabric, metal, glass, plant, light"
 # worked examples per kind: effects come in two kinds (played at a target by a cue; scene-wide, around the view)
-EXAMPLES = {"prop": ["kit:prop/desk_lamp@1"], "fx": ["kit:fx/glow_grow@1", "kit:fx/fireflies@1"]}
+EXAMPLES = {"prop": ["kit:prop/desk_lamp@1"], "fx": ["kit:fx/glow_grow@1", "kit:fx/fireflies@1"],
+            "env": ["kit:env/quiet_corridor@1"]}
 ALLOWED_IMPORTS = {"react", "three", "@react-three/fiber", "@react-three/drei", "@yaadein/runtime"}
 IMPORT = re.compile(r"""^\s*import\s+(?:type\s+)?(?:([\s\S]*?)\s+from\s+)?["']([^"']+)["']""", re.M)
 BANNED = re.compile(r"\b(fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|"
@@ -74,11 +75,20 @@ class ParamSpec(BaseModel):
     what: str = ""
 
 
+class AnchorSpec(BaseModel):
+    name: str                            # lowercase_with_underscores; "<spot>.view" frames <spot>; "<spot>.<part>" ok
+    kind: Literal["surface", "point", "viewpoint"]
+    size: list[float] = []               # surfaces: usable [width, depth] in metres
+    holds: int = 1                       # surfaces: how many props
+
+
 class AuthorOut(BaseModel):
     description: str
     params: list[ParamSpec] = []
     footprint: list[float] = []          # props: [width, depth] in metres
     animations: list[str] = []
+    anchors: list[AnchorSpec] = []       # environments: every named spot it registers
+    shows: list[str] = []                # environments: what the place visibly contains (for matching)
     code: str
 
 
@@ -117,10 +127,13 @@ def params_schema(params: list[ParamSpec]) -> dict:
 
 
 def component(name: str, kind: str, version: str, out: AuthorOut) -> KitComponent:
+    anchors = {a.name: Anchor(kind=a.kind, size=tuple(a.size[:2]) if a.kind == "surface" and len(a.size) >= 2 else None,
+                              holds=max(1, a.holds)) for a in out.anchors} if kind == "env" else {}
     return KitComponent(id=f"gift:{kind}/{name}", version=version, kind=kind, description=out.description,
-                        params=params_schema(out.params),
+                        params=params_schema(out.params), anchors=anchors,
                         footprint=tuple(out.footprint[:2]) if kind == "prop" and len(out.footprint) >= 2 else None,
-                        animations=out.animations if kind == "prop" else [], styles=STYLES, status="draft")
+                        animations=out.animations if kind == "prop" else [],
+                        shows=out.shows if kind == "env" else [], styles=STYLES, status="draft")
 
 
 def defaults(out: AuthorOut) -> dict:
@@ -160,6 +173,8 @@ def code_issues(out: AuthorOut, brief, kind: str) -> list[Issue]:
     for name in brief.params:
         if name not in declared:
             add("brief_param", f"the brief needs a parameter '{name}' ({brief.params[name]})")
+    if kind == "env":
+        issues += env_issues(out, brief)
     if kind == "prop":
         if len(out.footprint) < 2 or not all(0.02 <= v <= 2.5 for v in out.footprint[:2]):
             add("footprint", "a prop needs a footprint [width, depth] in metres, each between 0.02 and 2.5")
@@ -170,6 +185,39 @@ def code_issues(out: AuthorOut, brief, kind: str) -> list[Issue]:
             if f'"{a}"' not in code and f"'{a}'" not in code:
                 add("animation_unused", f"the animation '{a}' is declared but the code never plays it "
                                         f"(compare animation?.name with \"{a}\")")
+    return issues
+
+
+ANCHOR_NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)?$")
+
+
+def env_issues(out: AuthorOut, brief) -> list[Issue]:
+    """An environment's spots: declared, registered in the code, usable by props and cameras."""
+    issues: list[Issue] = []
+    add = lambda rule, msg: issues.append(Issue(path=brief.id, rule=rule, message=msg))  # noqa: E731
+    names = [a.name for a in out.anchors]
+    for a in out.anchors:
+        if not ANCHOR_NAME.match(a.name):
+            add("anchor_name", f"'{a.name}' isn't an anchor name (lowercase_with_underscores, optionally '.part')")
+        elif not re.search(rf"""name=["'{{`]{re.escape(a.name)}["'}}`]""", out.code):
+            add("anchor_unregistered", f"the anchor '{a.name}' is declared but never registered: "
+                                       f'<Anchor name="{a.name}" position={{[x, y, z]}} />')
+        if a.kind == "surface" and (len(a.size) < 2 or not all(0.1 <= v <= 6 for v in a.size[:2])):
+            add("surface_size", f"the surface '{a.name}' needs its usable size [width, depth] in metres (0.1 to 6)")
+        if a.name.endswith(".view") and a.name[:-5] not in names:
+            add("view_without_spot", f"'{a.name}' frames '{a.name[:-5]}', which isn't an anchor")
+    if len(set(names)) != len(names):
+        add("anchor_duplicate", "each anchor name once")
+    kinds = {a.kind for a in out.anchors}
+    for need in ("viewpoint", "surface"):
+        if need not in kinds:
+            add("anchor_missing", f"an environment needs at least one {need} anchor (cameras start at a viewpoint; "
+                                  f"props sit on surfaces)")
+    for name in brief.anchors:
+        if name not in names:
+            add("brief_anchor", f"the brief needs an anchor '{name}' ({brief.anchors[name]})")
+    if len(out.shows) < 3:
+        add("shows", "list at least 3 things the place visibly contains (\"shows\"): matching uses them")
     return issues
 
 
@@ -227,8 +275,10 @@ _broken: set[str] = set()
 
 
 async def judge(brief, style: str, kind: str, before: Path, after: Path) -> tuple[JudgeVerdict | None, str | None, int]:
-    what = ("Image 1: the component standing on the plinth. Image 2: after it was tapped (its animation, if any)."
-            if kind == "prop" else "Image 1: the studio before the effect. Image 2: during the effect, at the plinth.")
+    what = {"prop": "Image 1: the component standing on the plinth. Image 2: after its animation played (if any).",
+            "fx": "Image 1: the studio before the effect. Image 2: during the effect.",
+            "env": "Image 1: the place, from where the camera starts. Image 2: the camera moved to one of its spots, "
+                   "with a small test object (a snack packet) placed there."}[kind]
     messages = [{"role": "user", "content": P.render("judge_user", brief=brief.what, what_images=what),
                  "images": [before.read_bytes(), after.read_bytes()]}]
     try:
@@ -279,7 +329,7 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
             if assets is not None:
                 assets.copy_into(folder)               # the sourced models and their credits
             script, manifest = CT.test_gift(meta.ref, kind, name, defaults(out), meta.animations,
-                                            list(meta.footprint) if meta.footprint else None, style)
+                                            list(meta.footprint) if meta.footprint else None, style, meta.anchors)
             token = kit.use_gift_components(work / "kit")
             try:
                 problems = validate(Script.model_validate(script), Manifest.model_validate(manifest), kit.catalogue())
@@ -293,7 +343,8 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
                     issues = [Issue(path=name, rule="compile", message=_compile_errors(str(e)))]
                 else:
                     gift = CT.write_gift(work / "gift", script, manifest)
-                    rep = await CT.render(gift, dist, work / "shots", kind, name, bool(meta.animations))
+                    surfaces = [n for n, a in meta.anchors.items() if a.kind == "surface"][:CT.MAX_SURFACES]
+                    rep = await CT.render(gift, dist, work / "shots", kind, name, bool(meta.animations), surfaces)
                     issues = rep.findings
                     shots = [p for p in (rep.before, rep.after) if p and p.exists()]
                     if not issues and len(shots) == 2:

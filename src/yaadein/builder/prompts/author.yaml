@@ -14,6 +14,7 @@ system: |
   - "footprint": for a prop, its width and depth in metres [w, d] on the surface it sits on. Be honest: the test
     checks your object fits it.
   - "animations": for a prop, the names of the animations it can play (include every one the brief lists).
+  - "anchors" and "shows": for an environment (below).
 
   THE CONTRACT (the only module you may import from the runtime is "@yaadein/runtime"):
   $contract
@@ -37,6 +38,19 @@ system: |
     in a bright room AND in a dark one without washing the picture out: glowing colours (not dark lit ones),
     particles a few centimetres across, a glow a metre or more wide but mostly transparent. Respect `quality`
     (fewer particles when "low").
+  - An environment is a whole place (origin: floor centre, the camera looks along -z, at most about 12 m across).
+    Declare EVERY named spot in "anchors" and register each one in the code with
+    <Anchor name="..." position={[x, y, z]} /> (the player waits for every declared anchor):
+    * "surface" anchors are where props stand: put the anchor exactly ON the top of the thing (a table top, a
+      shelf, a step), give its usable [width, depth] and how many props it holds. A small test object is placed
+      on each one and must be visible when the camera moves there: nothing may bury or hide it.
+    * "point" anchors are things to look at or put text on (a window, a door, the sky);
+    * "viewpoint" anchors are where a camera stands (at eye height, ~1.6 m); give at least one, the first is where
+      the gift starts. "<spot>.view" is the framed view of <spot>: a camera move to <spot> ends there, so choose
+      it so nothing stands between it and the spot.
+    Include every anchor the brief lists, with the same names. "shows": the things the place visibly contains
+    (at least 3), in plain words: matching reads them. Light the place yourself (ambient + one or two lights);
+    useSceneFog and GradientSky help a place feel deep.
   - Phones: keep it light: at most about 40 meshes, low segment counts, no shadows-only tricks, no post-processing.
   - Compact code, well under $max_chars characters: build repeated parts with arrays and .map(), not copied JSX;
     few comments. A reply that runs too long is cut off and wasted. No comments about the people: the code is
