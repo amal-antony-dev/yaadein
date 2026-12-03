@@ -50,7 +50,8 @@ GEMINI_MAX_TOKENS = 12_000  # Gemini has room: a long component must not be cut 
 WAIT = 180.0
 STYLES = ["low_poly", "toon", "pastel"]
 ROLES = "base, floor, wall, accent, text, wood, fabric, metal, glass, plant, light"
-EXAMPLES = {"prop": "kit:prop/desk_lamp@1", "fx": "kit:fx/glow_grow@1"}
+# worked examples per kind: effects come in two kinds (played at a target by a cue; scene-wide, around the view)
+EXAMPLES = {"prop": ["kit:prop/desk_lamp@1"], "fx": ["kit:fx/glow_grow@1", "kit:fx/fireflies@1"]}
 ALLOWED_IMPORTS = {"react", "three", "@react-three/fiber", "@react-three/drei", "@yaadein/runtime"}
 IMPORT = re.compile(r"""^\s*import\s+(?:type\s+)?(?:([\s\S]*?)\s+from\s+)?["']([^"']+)["']""", re.M)
 BANNED = re.compile(r"\b(fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|"
@@ -182,7 +183,9 @@ def _source(ref: str) -> tuple[str, str]:
 
 
 def prompt(brief, kind: str, style: str) -> tuple[str, str]:
-    meta, code = _source(EXAMPLES[kind])
+    examples = [_source(ref) for ref in EXAMPLES[kind]]
+    meta = "\n".join(m for m, _ in examples)
+    code = "\n\n// ---- the next example ----\n\n".join(c for _, c in examples)
     contract = (ROOT / "player" / "src" / "runtime" / "kit-api.ts").read_text()
     system = P.render("system", contract=contract, roles=ROLES, max_chars=MAX_CODE, example_meta=meta,
                       example_code=code)

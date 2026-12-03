@@ -89,11 +89,13 @@ def test_metadata_is_built_by_code():
     assert A.defaults(out) == {"glow": "soft", "size": 1.2, "lit": True}
 
 
-def test_the_test_gift_puts_a_prop_on_the_plinth_and_taps_it():
+def test_the_test_gift_puts_a_prop_on_the_plinth_plays_it_then_taps_it():
     script, _ = CT.test_gift("gift:prop/x@draft1", "prop", "x", {}, ["open"], [0.2, 0.2], "toon")
     s = script["scenes"][0]
     assert s["environment"]["params"]["frame"] == "small" and s["props"][0]["at"] == "plinth.top"
-    assert {"at": "tap:x", "do": "play", "target": "x", "animation": "open"} in s["timeline"]
+    assert {"at": f"start+{CT.PLAY_AT}s", "do": "play", "target": "x", "animation": "open"} in s["timeline"]
+    hint = next(c for c in s["timeline"] if c["do"] == "hint")
+    assert hint["at"] == f"start+{CT.HINT_AT}s" and CT.HINT_AT > CT.PLAY_AT + 2   # the highlight comes after the shots
     assert CT.frame_for([1.5, 0.4]) == "large"
 
 
@@ -248,3 +250,19 @@ async def test_the_best_pass_wins_when_none_is_good_enough(ctx, monkeypatch):
     await A.build_one(ctx, "paper_lantern")
     c = ctx.state.components["paper_lantern"]
     assert c.status == "done" and c.ref.endswith("@draft1") and c.attempts == A.MAX_ATTEMPTS   # ties: the earliest
+
+
+def test_an_effect_is_tested_against_a_baseline_in_a_bright_and_a_dark_room():
+    script, _ = CT.test_gift("gift:fx/x@draft1", "fx", "x", {}, [], None, "low_poly")
+    ids = [s["id"] for s in script["scenes"]]
+    assert ids == ["base_bright", "fx_bright", "base_dark", "fx_dark"]
+    base, fx = script["scenes"][2], script["scenes"][3]
+    assert "effects" not in base and fx["effects"] == [{"use": "gift:fx/x@draft1", "params": {}}]
+    assert base["environment"] == fx["environment"] and fx["environment"]["params"]["light"] == "dark"
+    assert sum(s["signature"] for s in script["scenes"]) == 1
+
+
+def test_an_effect_author_sees_both_kinds_of_effect():
+    fx = ComponentBrief(id="falling_rain", kind="fx", what="gentle rain falling across the scene")
+    system, _ = A.prompt(fx, "fx", "low_poly")
+    assert "kit:fx/glow_grow" in system and "kit:fx/fireflies" in system and "SCENE-WIDE" in system

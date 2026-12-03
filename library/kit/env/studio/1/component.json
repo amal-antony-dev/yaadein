@@ -2,23 +2,54 @@
   "id": "kit:env/studio",
   "version": 1,
   "kind": "env",
-  "description": "A plain test studio: a floor, a back wall and a plinth, evenly lit. The Author tests new components here; never used in gifts.",
+  "description": "A plain test studio: a floor, a back wall and a plinth, evenly lit (or dark, for testing effects). The Author tests new components here; never used in gifts.",
   "params": {
     "type": "object",
     "properties": {
-      "frame": {"enum": ["small", "medium", "large"], "default": "small"}
+      "frame": {
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "default": "small"
+      },
+      "light": {
+        "enum": [
+          "bright",
+          "dark"
+        ],
+        "default": "bright"
+      }
     },
     "additionalProperties": false
   },
   "anchors": {
-    "studio_start": {"kind": "viewpoint"},
-    "plinth": {"kind": "point"},
-    "plinth.top": {"kind": "surface", "size": [1.2, 1.2], "holds": 1},
-    "plinth.view": {"kind": "viewpoint"}
+    "studio_start": {
+      "kind": "viewpoint"
+    },
+    "plinth": {
+      "kind": "point"
+    },
+    "plinth.top": {
+      "kind": "surface",
+      "size": [
+        1.2,
+        1.2
+      ],
+      "holds": 1
+    },
+    "plinth.view": {
+      "kind": "viewpoint"
+    }
   },
   "footprint": null,
   "animations": [],
-  "styles": ["low_poly", "toon", "pastel"],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
   "shows": [],
   "status": "draft"
 }

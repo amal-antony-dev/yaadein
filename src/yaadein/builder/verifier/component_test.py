@@ -20,8 +20,9 @@ from yaadein.builder.state import Issue
 from yaadein.builder.verifier.playthrough import IGNORED_CONSOLE, LAUNCH_ARGS, ORIGIN, _serve
 
 VIEWPORT = {"width": 960, "height": 720}
-MIN_CHANGE = 1.5            # mean pixel change (0-255) near the component for an animation/effect to count as visible
 STUDIO = "kit:env/studio@1"
+LIGHTS = ("bright", "dark")
+PLAY_AT, HINT_AT = 3, 7       # seconds from the scene's start (the camera settles at 1.5)
 THEME = {"palette": ["#1d2b44", "#e07a5f", "#f2cc8f", "#f4f1de"], "lighting": "warm", "font": "serif_soft"}
 
 
@@ -44,27 +45,64 @@ def test_gift(ref: str, kind: str, name: str, params: dict, animations: list[str
     cues = [{"at": "start", "do": "camera", "use": "kit:cam/dolly@1", "from": "studio_start", "to": "plinth", "seconds": 1.5}]
     scene = {"id": "test", "title": "", "signature": True, "environment": {"use": STUDIO, "params": {"frame": frame_for(footprint)}}}
     if kind == "prop":
+        # the animation plays on a timer BEFORE the hint appears, so the before/after shots differ only by the
+        # animation (a hint highlights the prop, and tapping removes the highlight: that must not count as motion);
+        # then the hint, and a tap, to check the prop can be touched
         scene["props"] = [{"id": name, "use": ref, "at": "plinth.top", "params": params}]
-        cues += [{"at": "camera_done", "do": "hint", "target": name, "label": "tap"},
-                 *[{"at": f"tap:{name}", "do": "play", "target": name, "animation": a} for a in animations[:1]],
+        cues += [*[{"at": f"start+{PLAY_AT}s", "do": "play", "target": name, "animation": a} for a in animations[:1]],
+                 {"at": f"start+{HINT_AT}s", "do": "hint", "target": name, "label": "tap"},
                  {"at": f"tap:{name}", "do": "allow_continue"}]
     else:
-        cues += [{"at": "camera_done", "do": "effect", "use": ref, "target": "plinth", "params": params, "seconds": 3},
-                 {"at": "effect_done", "do": "allow_continue"}]
+        # an effect: first the dark studio WITHOUT it (the baseline), then the same view with it, both scene-wide
+        # (as in a scene's effects) and played by a cue at the plinth, so either kind of effect shows
+        # in a bright and a dark room: a lit effect (petals) is meant for lit scenes, a glow for dark ones
+        scenes = []
+        for light in LIGHTS:
+            env = {"use": STUDIO, "params": {"frame": "medium", "light": light}}
+            scenes += [{"id": f"base_{light}", "title": "", "signature": False, "environment": env,
+                        "timeline": [cues[0], {"at": "camera_done", "do": "allow_continue"}]},
+                       {"id": f"fx_{light}", "title": "", "signature": light == LIGHTS[-1], "environment": env,
+                        "effects": [{"use": ref, "params": params}],
+                        "timeline": [cues[0], {"at": "camera_done", "do": "effect", "use": ref, "target": "plinth",
+                                               "params": params, "seconds": 3},
+                                     {"at": "effect_done", "do": "allow_continue"}]}]
+        script = {"format": 1, "player": "0.1.0", "target": "both", "theme": {**THEME, "style": style},
+                  "flow": "tap_to_continue", "scenes": scenes}
+        return script, {"editables": {}}
     scene["timeline"] = cues
     script = {"format": 1, "player": "0.1.0", "target": "both", "theme": {**THEME, "style": style},
               "flow": "tap_to_continue", "scenes": [scene]}
     return script, {"editables": {}}
 
 
-def _change(a: Path, b: Path, centre: tuple[float, float] | None) -> float:
-    one, two = Image.open(a).convert("L"), Image.open(b).convert("L")
-    if centre:
-        x, y = centre
-        box = (max(0, int(x) - 220), max(0, int(y) - 220), min(one.width, int(x) + 220), min(one.height, int(y) + 220))
-        if box[2] > box[0] and box[3] > box[1]:
-            one, two = one.crop(box), two.crop(box)
-    return ImageStat.Stat(ImageChops.difference(one, two)).mean[0]
+MIN_PROP_CHANGE = 0.001   # share of the box around a prop that must change when it animates. Calibrated on the
+                          # hand-built kit with the animation played before the hint (no highlight in the shots):
+                          # snack packet flap 0.4%, tumblers' clink 2.7%, lamp brightening 77%; no motion: exactly 0.
+                          # Whether a small motion is clear enough: the judge.
+MIN_COVERAGE = 0.0001     # an effect must change at least this share of the frame (~70 px). Calibrated on the kit at
+                          # high quality: dust motes 0.02%, petals 0.03%, fireflies 0.3%, a glow 9%; a broken effect
+                          # changes exactly 0 (the baseline is otherwise identical). Subtle vs too faint: the judge.
+WASHOUT = 60              # ... and not brighten the whole frame by more than this (0-255): a white wash
+
+
+def _effect_change(before: Path, after: Path) -> tuple[float, float]:
+    """(share of the frame that visibly changed, how much brighter the whole frame got)."""
+    one, two = Image.open(before).convert("L"), Image.open(after).convert("L")
+    diff = ImageChops.difference(one, two).point(lambda v: 255 if v > 12 else 0)
+    coverage = ImageStat.Stat(diff).mean[0] / 255
+    return coverage, ImageStat.Stat(two).mean[0] - ImageStat.Stat(one).mean[0]
+
+
+def _prop_change(before: Path, after: Path, view: dict) -> float:
+    """Share of the pixels in a box around the prop (sized to it on screen) that visibly changed."""
+    one, two = Image.open(before).convert("L"), Image.open(after).convert("L")
+    half = max(80, view["height"] * one.height * 0.75)
+    x, y = view["x"], view["y"]
+    box = (int(max(0, x - half)), int(max(0, y - half * 1.2)), int(min(one.width, x + half)), int(min(one.height, y + half)))
+    if box[2] <= box[0] or box[3] <= box[1]:
+        return 0.0
+    diff = ImageChops.difference(one.crop(box), two.crop(box)).point(lambda v: 255 if v > 12 else 0)
+    return ImageStat.Stat(diff).mean[0] / 255
 
 
 async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animated: bool) -> ComponentReport:
@@ -90,61 +128,107 @@ async def render(gift: Path, dist: Path, out: Path, kind: str, name: str, animat
                 except Exception:   # noqa: BLE001 (a timeout is the finding)
                     return False
 
-            await page.goto(f"{ORIGIN}/index.html?quality=low")
-            if not await wait("window.__yaadein && window.__yaadein.scene === 'test'", 30):
-                add(Issue(path=name, rule="no_start", message="the test scene never started"))
-                return report
-            if not await wait("window.__yaadein.events.includes('camera_done')", 20):
-                add(Issue(path=name, rule="no_start", message="the test scene's camera never settled (the page broke?)"))
-                return report
-            await asyncio.sleep(0.8)
-            centre = None
-            if kind == "prop":
-                view = await page.evaluate("(id) => window.__yaadein.propView && window.__yaadein.propView(id)", name)
-                report.view = view
-                if view is None:
-                    add(Issue(path=name, rule="not_drawn", message="nothing is drawn: the component renders no visible mesh"))
-                else:
-                    centre = (view["x"], view["y"])
-                    if view["onScreen"] < 6:
-                        add(Issue(path=name, rule="bigger_than_footprint", message=(
-                            f"it is much bigger than its footprint (only {view['onScreen']}/9 of it fits the view "
-                            f"framed for that footprint): make it smaller or declare its real footprint")))
-                    elif view["height"] < 0.04:
-                        add(Issue(path=name, rule="too_small", message=(
-                            f"it is tiny for its footprint ({view['height']:.0%} of the screen's height): make it "
-                            f"larger, or declare a smaller footprint")))
+            # effects at their intended look (the player thins particles for phones at run time); props as phones see them
+            await page.goto(f"{ORIGIN}/index.html?quality={'high' if kind == 'fx' else 'low'}")
+            if kind == "fx":
+                await _effect(page, wait, report, out, name)
             else:
-                centre = (VIEWPORT["width"] / 2, VIEWPORT["height"] / 2)
-            report.before = out / "before.png"
-            await _shot(page, report.before)
-
-            if kind == "prop":
-                try:
-                    hint = await page.wait_for_selector(f'[data-testid="hint-{name}"]', timeout=8000)
-                    box = await hint.bounding_box()
-                    await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-                except Exception:   # noqa: BLE001
-                    add(Issue(path=name, rule="not_tappable", message="its tap hint never appeared or couldn't be tapped"))
-                await asyncio.sleep(2.0)
-            else:
-                await asyncio.sleep(1.8)          # mid-effect: the effect runs for 3 seconds
-            report.after = out / "after.png"
-            await _shot(page, report.after)
-            if animated or kind == "fx":
-                change = _change(report.before, report.after, centre)
-                if change < MIN_CHANGE:
-                    what = "its animation" if kind == "prop" else "the effect"
-                    add(Issue(path=name, rule="no_visible_change", message=(
-                        f"{what} doesn't visibly change anything (mean change {change:.1f} near it): make the "
-                        f"motion or light clearly visible")))
+                await _prop(page, wait, report, out, name, animated)
         finally:
             await browser.close()
+    _browser_findings(report, name, errors, outside)
+    return report
+
+
+async def _prop(page, wait, report: ComponentReport, out: Path, name: str, animated: bool) -> None:
+    """A prop on the plinth: drawn, the right size for its footprint, and its animation visible when tapped."""
+    add = report.findings.append
+    if not await wait("window.__yaadein && window.__yaadein.scene === 'test'", 30):
+        add(Issue(path=name, rule="no_start", message="the test scene never started"))
+        return
+    if not await wait("window.__yaadein.events.includes('camera_done')", 20):
+        add(Issue(path=name, rule="no_start", message="the test scene's camera never settled (the page broke?)"))
+        return
+    await asyncio.sleep(0.5)                  # before the animation starts (at PLAY_AT)
+    view = await page.evaluate("(id) => window.__yaadein.propView && window.__yaadein.propView(id)", name)
+    report.view = view
+    centre = None
+    if view is None:
+        add(Issue(path=name, rule="not_drawn", message="nothing is drawn: the component renders no visible mesh"))
+    else:
+        centre = (view["x"], view["y"])
+        if view["onScreen"] < 6:
+            add(Issue(path=name, rule="bigger_than_footprint", message=(
+                f"it is much bigger than its footprint (only {view['onScreen']}/9 of it fits the view framed for "
+                f"that footprint): make it smaller or declare its real footprint")))
+        elif view["height"] < 0.04:
+            add(Issue(path=name, rule="too_small", message=(
+                f"it is tiny for its footprint ({view['height']:.0%} of the screen's height): make it larger, or "
+                f"declare a smaller footprint")))
+    report.before = out / "before.png"
+    await _shot(page, report.before)
+    await asyncio.sleep(PLAY_AT - 1.5 - 0.5 + 2.2)   # the animation has played for ~2 s; the hint isn't up yet
+    report.after = out / "after.png"
+    await _shot(page, report.after)
+    try:
+        hint = await page.wait_for_selector(f'[data-testid="hint-{name}"]', timeout=10000)
+        box = await hint.bounding_box()
+        seen = await page.evaluate("window.__yaadein.events.length")
+        await page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        if not await wait(f"window.__yaadein.events.slice({seen}).includes('tap:{name}')", 5):
+            raise TimeoutError
+    except Exception:   # noqa: BLE001
+        add(Issue(path=name, rule="not_tappable", message="its tap hint never appeared, or tapping it did nothing"))
+    if animated and view is not None:
+        change = _prop_change(report.before, report.after, view)
+        if change < MIN_PROP_CHANGE:
+            add(Issue(path=name, rule="no_visible_change", message=(
+                f"its animation doesn't visibly change anything ({change:.1%} of the area around it changes): "
+                f"make the motion or light clearly visible")))
+
+
+def _browser_findings(report: ComponentReport, name: str, errors: list[str], outside: list[str]) -> None:
+    add = report.findings.append
     for url in list(dict.fromkeys(outside))[:2]:
         add(Issue(path=name, rule="outside_request", message=f"it asks another host for {url}: nothing may be loaded"))
     for e in list(dict.fromkeys(e for e in errors if not any(s in e for s in IGNORED_CONSOLE)))[:3]:
         add(Issue(path=name, rule="runtime_error", message=f"error in the browser: {e[:300]}"))
-    return report
+
+
+async def _effect(page, wait, report: ComponentReport, out: Path, name: str) -> None:
+    """In each room (bright, then dark): the baseline, then the same view with the effect. The effect must show
+    clearly in at least one room, and wash the picture out in none."""
+    add = report.findings.append
+    seen_in: list[tuple[float, Path, Path, str, float]] = []
+    for light in LIGHTS:
+        before, after = out / f"before_{light}.png", out / f"after_{light}.png"
+        for scene, shot in ((f"base_{light}", before), (f"fx_{light}", after)):
+            seen = await page.evaluate("window.__yaadein ? window.__yaadein.events.length : 0")
+            if not (await wait(f"window.__yaadein && window.__yaadein.scene === '{scene}'", 30)
+                    and await wait(f"window.__yaadein.events.slice({seen}).includes('camera_done')", 20)):
+                add(Issue(path=name, rule="no_start", message=f"the test scene '{scene}' never started (the effect "
+                                                              f"broke it?)"))
+                return
+            await asyncio.sleep(1.5 if scene.startswith("fx_") else 0.8)   # mid-effect: a cue runs 3 seconds
+            await _shot(page, shot)
+            try:
+                await page.click("[data-testid=continue]", timeout=8000)
+            except Exception:   # noqa: BLE001 (the last scene's continue leads to the ending; fine either way)
+                pass
+        coverage, brighter = _effect_change(before, after)
+        seen_in.append((coverage, before, after, light, brighter))
+    washed = [f"{x[3]} (+{x[4]:.0f}/255)" for x in seen_in if x[4] > WASHOUT]
+    if washed:
+        add(Issue(path=name, rule="washes_out", message=(
+            f"the effect washes the whole picture out in a {' and a '.join(washed)} room: keep it subtle: smaller, "
+            f"more transparent, or fewer particles")))
+    best = max(seen_in, key=lambda x: x[0])
+    report.before, report.after = best[1], best[2]           # what the judge sees: where it shows most
+    if best[0] < MIN_COVERAGE:
+        add(Issue(path=name, rule="no_visible_change", message=(
+            f"the effect is invisible in a bright and in a dark room (at most {best[0]:.1%} of the frame changes): "
+            f"make it bright and large enough to see (particles of a few centimetres, spread through the view; a "
+            f"glow of a metre or more)")))
 
 
 HIDE_UI = ".hint, .continue, .mute, .credits-toggle { visibility: hidden !important; }"
