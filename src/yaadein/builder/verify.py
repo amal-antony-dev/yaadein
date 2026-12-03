@@ -15,7 +15,7 @@ import logging
 import tempfile
 from pathlib import Path
 
-from yaadein.builder import inspector, player_build
+from yaadein.builder import editor, inspector, player_build
 from yaadein.builder import script as S
 from yaadein.builder.player_build import components_dir
 from yaadein.builder.design import GiftDesign
@@ -71,9 +71,9 @@ def by_scene(findings: list[Issue]) -> dict[str, list[Issue]]:
     return out
 
 
-async def rescript(ctx: StepContext, design: GiftDesign, found: dict[str, list[Issue]], round_: int) -> int:
-    """Each flagged scene written again with what the play-through found. Returns how many changed."""
-    changed = 0
+async def rescript(ctx: StepContext, design: GiftDesign, found: dict[str, list[Issue]], round_: int) -> list[str]:
+    """Each flagged scene written again with what the play-through found. Returns the scenes that changed."""
+    changed: list[str] = []
     for i, s in enumerate(ctx.state.scenes):
         issues = found.get(f"scene{i + 1}")
         if not issues or s.script is None:
@@ -87,7 +87,7 @@ async def rescript(ctx: StepContext, design: GiftDesign, found: dict[str, list[I
             continue                   # the old version stays; its findings stay in the report
         s.script = scene.model_dump(mode="json", by_alias=True, exclude_none=True)
         s.issues = issues
-        changed += 1
+        changed.append(f"scene{i + 1}")
         await ctx.save()
     return changed
 
@@ -102,13 +102,23 @@ async def step(ctx: StepContext) -> None:
     eds = texts.manifest["editables"]
 
     with tempfile.TemporaryDirectory(prefix="yaadein-verify-") as tmp:
+        before: dict[str, set[str]] = {}       # scene -> the rules its rewrite was asked to fix
         for n in range(MAX_ROUNDS + 1):
             report = await play_build(ctx, target, eds, Path(tmp) / f"round{n}")
             harness.record("builder", "verified", rule=report.findings[0].rule if report.findings else "clean",
                            round=n, findings=len(report.findings), blocking=len(report.blocking))
             found = by_scene(report.findings)
-            if not found or n == MAX_ROUNDS or not await rescript(ctx, design, found, n + 1):
+            known = editor.lessons()
+            for scene, rules in before.items():   # did the rewrite fix it? (the change protocol's pruner reads this)
+                still = {i.rule for i in found.get(scene, [])}
+                for rule in rules:
+                    harness.record("builder", "repair_outcome", rule=rule, fixed=rule not in still, lesson=rule in known)
+            if not found or n == MAX_ROUNDS:
                 break
+            changed = await rescript(ctx, design, found, n + 1)
+            if not changed:
+                break
+            before = {sc: {i.rule for i in found[sc]} for sc in changed}
         keys = []
         for shot in report.screenshots:
             key = f"builds/{ctx.build_id}/screens/{shot.name}"

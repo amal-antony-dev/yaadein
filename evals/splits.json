@@ -1,0 +1,5 @@
+{
+ "note": "Practice briefs are used to tune harness changes; held-out briefs only confirm them (DESIGN.md §8). Never tune on held_out. Fictional people only.",
+ "practice": ["rohan-kavu", "anoop-amma"],
+ "held_out": ["zoya-meher", "arjun-diya"]
+}

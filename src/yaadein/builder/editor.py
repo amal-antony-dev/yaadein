@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 
 from yaadein.builder.state import Issue
+from yaadein.core import harness
 
 LESSONS_FILE = Path(__file__).parent / "prompts" / "lessons.yaml"
 OBJECTIVES = [   # (heading, rules), in the order to fix them
@@ -74,4 +75,5 @@ def summary(findings: list[Issue]) -> str:
             if f.rule in known and f.rule not in taught:
                 lines.append(f"   Lesson: {known[f.rule]}")
                 taught.add(f.rule)
+                harness.record("builder", "lesson_used", rule=f.rule)      # the pruner weighs lessons by use
     return "\n".join(lines)

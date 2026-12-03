@@ -304,6 +304,42 @@ CREATE TABLE public.gifts (
 );
 
 --
+-- Name: harness_changes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.harness_changes (
+    id bigint NOT NULL,
+    component text NOT NULL,
+    target text NOT NULL,
+    hypothesis text NOT NULL,
+    change text NOT NULL,
+    status text DEFAULT 'proposed'::text NOT NULL,
+    gates jsonb,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_at timestamp with time zone,
+    CONSTRAINT harness_changes_component_check CHECK ((component = ANY (ARRAY['prompt'::text, 'rule'::text, 'lesson'::text, 'topic_set'::text, 'kit'::text, 'setting'::text]))),
+    CONSTRAINT harness_changes_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'measured'::text, 'accepted'::text, 'rejected'::text, 'reverted'::text])))
+);
+
+--
+-- Name: harness_changes_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.harness_changes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: harness_changes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.harness_changes_id_seq OWNED BY public.harness_changes.id;
+
+--
 -- Name: harness_events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -334,6 +370,38 @@ CREATE SEQUENCE public.harness_events_id_seq
 --
 
 ALTER SEQUENCE public.harness_events_id_seq OWNED BY public.harness_events.id;
+
+--
+-- Name: harness_measurements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.harness_measurements (
+    id bigint NOT NULL,
+    change_id bigint,
+    split text NOT NULL,
+    objective text NOT NULL,
+    value real NOT NULL,
+    run text,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT harness_measurements_split_check CHECK ((split = ANY (ARRAY['practice'::text, 'held_out'::text])))
+);
+
+--
+-- Name: harness_measurements_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.harness_measurements_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: harness_measurements_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.harness_measurements_id_seq OWNED BY public.harness_measurements.id;
 
 --
 -- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
@@ -636,10 +704,22 @@ ALTER TABLE ONLY public.events ALTER COLUMN seq SET DEFAULT nextval('public.even
 ALTER TABLE ONLY public.facts ALTER COLUMN id SET DEFAULT nextval('public.facts_id_seq'::regclass);
 
 --
+-- Name: harness_changes id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_changes ALTER COLUMN id SET DEFAULT nextval('public.harness_changes_id_seq'::regclass);
+
+--
 -- Name: harness_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.harness_events ALTER COLUMN id SET DEFAULT nextval('public.harness_events_id_seq'::regclass);
+
+--
+-- Name: harness_measurements id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_measurements ALTER COLUMN id SET DEFAULT nextval('public.harness_measurements_id_seq'::regclass);
 
 --
 -- Name: jobs id; Type: DEFAULT; Schema: public; Owner: -
@@ -729,11 +809,25 @@ ALTER TABLE ONLY public.gifts
     ADD CONSTRAINT gifts_pkey PRIMARY KEY (id);
 
 --
+-- Name: harness_changes harness_changes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_changes
+    ADD CONSTRAINT harness_changes_pkey PRIMARY KEY (id);
+
+--
 -- Name: harness_events harness_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.harness_events
     ADD CONSTRAINT harness_events_pkey PRIMARY KEY (id);
+
+--
+-- Name: harness_measurements harness_measurements_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_measurements
+    ADD CONSTRAINT harness_measurements_pkey PRIMARY KEY (id);
 
 --
 -- Name: idempotency_keys idempotency_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -874,6 +968,12 @@ CREATE INDEX facts_gift ON public.facts USING btree (gift_id);
 CREATE INDEX harness_events_stage_kind_at ON public.harness_events USING btree (stage, kind, at);
 
 --
+-- Name: harness_measurements_change; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX harness_measurements_change ON public.harness_measurements USING btree (change_id, split, objective);
+
+--
 -- Name: jobs_claimable; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1010,6 +1110,13 @@ ALTER TABLE ONLY public.facts
 
 ALTER TABLE ONLY public.harness_events
     ADD CONSTRAINT harness_events_gift_id_fkey FOREIGN KEY (gift_id) REFERENCES public.gifts(id) ON DELETE SET NULL;
+
+--
+-- Name: harness_measurements harness_measurements_change_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.harness_measurements
+    ADD CONSTRAINT harness_measurements_change_id_fkey FOREIGN KEY (change_id) REFERENCES public.harness_changes(id) ON DELETE CASCADE;
 
 --
 -- Name: idempotency_keys idempotency_keys_gift_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
