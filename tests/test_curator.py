@@ -76,8 +76,9 @@ async def test_names_never_collide_and_a_near_copy_can_be_a_new_version(kitdir, 
     (pid,) = await C.propose(FakeModels())
     with pytest.raises(C.CuratorError, match="already exists"):
         await C.approve(pid, models=FakeModels())
+    before = max(int(c.version) for c in kit.catalogue().values() if c.id == "kit:prop/snack_packet")
     ref = await C.approve(pid, version_of="kit:prop/snack_packet", models=FakeModels())
-    assert ref == "kit:prop/snack_packet@2" and "kit:prop/snack_packet@1" in kit.catalogue()
+    assert ref == f"kit:prop/snack_packet@{before + 1}" and "kit:prop/snack_packet@1" in kit.catalogue()
 
 
 async def test_rejecting(kitdir, database):

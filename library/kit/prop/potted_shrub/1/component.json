@@ -1,0 +1,43 @@
+{
+  "id": "kit:prop/potted_shrub",
+  "version": 1,
+  "kind": "prop",
+  "description": "A small fragrant jasmine plant in a ceramic pot that releases floating jasmine petals when tapped.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "pot_color": {
+        "enum": [
+          "white",
+          "terracotta",
+          "teal"
+        ],
+        "default": "white"
+      },
+      "petal_density": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "medium"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.22,
+    0.22
+  ],
+  "animations": [
+    "petal_release"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

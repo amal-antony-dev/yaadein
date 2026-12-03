@@ -1,0 +1,43 @@
+{
+  "id": "kit:prop/snack_packet",
+  "version": 2,
+  "kind": "prop",
+  "description": "A small detailed paper snack packet that can be tapped open and emits a cozy glow pulse.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "enum": [
+          "snacks",
+          "murukku",
+          "sweets"
+        ],
+        "default": "snacks"
+      },
+      "glow": {
+        "enum": [
+          "warm",
+          "cool"
+        ],
+        "default": "warm"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.15,
+    0.1
+  ],
+  "animations": [
+    "open",
+    "glow_pulse"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

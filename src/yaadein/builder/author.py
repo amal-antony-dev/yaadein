@@ -56,6 +56,7 @@ IMPORT = re.compile(r"""^\s*import\s+(?:type\s+)?(?:([\s\S]*?)\s+from\s+)?["']([
 BANNED = re.compile(r"\b(fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|"
                     r"importScripts|sendBeacon|eval|require)\s*\(|\bnew\s+Function\b|\bimport\s*\(|document\.cookie|"
                     r"window\.(open|location)|\blocation\.(href|assign|replace)|dangerouslySetInnerHTML")
+TYPES = re.compile(r"(?:Prop|Fx|Env)Props<\{[^}]*\}>|\btype\s+\w+\s*=\s*\{[^}]*\}|\binterface\s+\w+\s*\{[^}]*\}")
 BANNED_DREI = {"Html", "Text", "Text3D", "useGLTF", "Gltf", "useTexture", "useLoader", "useFBX", "Environment",
                "useEnvironment", "Cloud", "Clouds", "Image", "Svg", "useVideoTexture", "PositionalAudio", "Stage"}
 
@@ -146,10 +147,11 @@ def code_issues(out: AuthorOut, brief, kind: str) -> list[Issue]:
         add("forbidden_api", f"'{m.group(0)}' isn't allowed in a component")
     if re.search(r"""["'](https?:)?//""", code):
         add("loads_files", "no URLs: nothing may be loaded from anywhere")
+    untyped = TYPES.sub("", code)     # a name only in a type annotation isn't a use (a railing declared wood_type)
     for p in out.params:
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", p.name):
             add("param_name", f"parameter '{p.name}' must be lowercase_with_underscores")
-        elif not re.search(rf"\b{p.name}\b", code):
+        elif not re.search(rf"\b{p.name}\b", untyped):
             add("param_unused", f"the parameter '{p.name}' is declared but the code never reads it")
         if p.type == "choice" and (not p.choices or p.default not in p.choices):
             add("param_choice", f"the choice parameter '{p.name}' needs choices, with its default among them")

@@ -1,0 +1,24 @@
+{
+  "id": "kit:prop/railing",
+  "version": 1,
+  "kind": "prop",
+  "description": "A simple wooden balcony railing with vertical balusters and a smooth top rail.",
+  "params": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    1.2,
+    0.2
+  ],
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

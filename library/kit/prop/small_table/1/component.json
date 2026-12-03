@@ -1,0 +1,41 @@
+{
+  "id": "kit:prop/small_table",
+  "version": 1,
+  "kind": "prop",
+  "description": "A rustic wooden table with natural planks supporting a perfectly proportioned warm cup of steaming chai.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "surface": {
+        "enum": [
+          "wood",
+          "dark"
+        ],
+        "default": "wood"
+      },
+      "polish": {
+        "enum": [
+          "low",
+          "high"
+        ],
+        "default": "low"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.6,
+    0.6
+  ],
+  "animations": [
+    "wobble"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

@@ -1,0 +1,51 @@
+{
+  "id": "kit:prop/hanging_lantern",
+  "version": 1,
+  "kind": "prop",
+  "description": "A warm amber lantern hanging by a hook with adjustable glow and pulse animations.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "color": {
+        "enum": [
+          "amber",
+          "red",
+          "green"
+        ],
+        "default": "amber"
+      },
+      "glow": {
+        "enum": [
+          "steady",
+          "soft"
+        ],
+        "default": "steady"
+      },
+      "interaction": {
+        "enum": [
+          "tap_brighten",
+          "none"
+        ],
+        "default": "tap_brighten"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.2,
+    0.2
+  ],
+  "animations": [
+    "glow",
+    "brighten",
+    "pulse"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

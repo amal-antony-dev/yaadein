@@ -69,6 +69,9 @@ def test_a_good_component_passes_the_code_checks():
     ({"footprint": []}, "footprint"),
     ({"footprint": [5, 5]}, "footprint"),
     ({"animations": []}, "brief_animation"),
+    ({"code": CODE.replace('PropProps<{ glow?: "soft" | "bright" }>', 'PropProps<{ glow?: "soft" | "bright"; tone?: "a" | "b" }>'),
+      "params": [{"name": "glow", "type": "choice", "choices": ["soft", "bright"], "default": "soft"},
+                 {"name": "tone", "type": "choice", "choices": ["a", "b"], "default": "a"}]}, "param_unused"),
     ({"animations": ["light_up", "spin"]}, "animation_unused"),
 ])
 def test_each_rule_is_caught(override, rule):

@@ -1,0 +1,34 @@
+{
+  "id": "kit:prop/fruit_bowl",
+  "version": 1,
+  "kind": "prop",
+  "description": "A small wooden bowl filled with fresh mango pieces.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "slice_style": {
+        "enum": [
+          "cubes",
+          "wedges"
+        ],
+        "default": "cubes"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.25,
+    0.25
+  ],
+  "animations": [
+    "wiggle"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

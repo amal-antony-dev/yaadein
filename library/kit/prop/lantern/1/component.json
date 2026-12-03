@@ -1,0 +1,42 @@
+{
+  "id": "kit:prop/lantern",
+  "version": 1,
+  "kind": "prop",
+  "description": "A small traditional brass lantern with a warm golden flame that can rise upward and pulse its glow.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "glow_intensity": {
+        "enum": [
+          "soft",
+          "bright"
+        ],
+        "default": "soft"
+      },
+      "lift_height": {
+        "enum": [
+          "low",
+          "high"
+        ],
+        "default": "low"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.2,
+    0.2
+  ],
+  "animations": [
+    "rise",
+    "glow_pulse"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

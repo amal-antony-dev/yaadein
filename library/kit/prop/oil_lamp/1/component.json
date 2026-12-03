@@ -1,0 +1,35 @@
+{
+  "id": "kit:prop/oil_lamp",
+  "version": 1,
+  "kind": "prop",
+  "description": "A tall multi-tiered brass oil lamp that flickers with soft warm flames and brightens when held.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "glow": {
+        "enum": [
+          "warm",
+          "cool"
+        ],
+        "default": "warm"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.35,
+    0.35
+  ],
+  "animations": [
+    "flicker",
+    "brighten_on_hold"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

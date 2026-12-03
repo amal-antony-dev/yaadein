@@ -1,0 +1,44 @@
+{
+  "id": "kit:prop/glowing_sun",
+  "version": 1,
+  "kind": "prop",
+  "description": "A compact low-poly golden-yellow sun that brilliantly pulses and flares when tapped.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "glow_intensity": {
+        "enum": [
+          "soft",
+          "warm",
+          "intense"
+        ],
+        "default": "warm"
+      },
+      "pulse_speed": {
+        "enum": [
+          "slow",
+          "medium",
+          "fast"
+        ],
+        "default": "slow"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.2,
+    0.2
+  ],
+  "animations": [
+    "pulse",
+    "flare"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "kit:prop/temple_tower",
+  "version": 1,
+  "kind": "prop",
+  "description": "A low-poly stylised temple gateway silhouette that stands tall with warm glowing windows.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "tiers": {
+        "enum": [
+          "three",
+          "five"
+        ],
+        "default": "three"
+      },
+      "glow_color": {
+        "enum": [
+          "amber",
+          "rose"
+        ],
+        "default": "amber"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.6,
+    0.3
+  ],
+  "animations": [
+    "illuminate",
+    "pulse"
+  ],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "shows": [],
+  "status": "candidate"
+}
