@@ -187,3 +187,14 @@ texts_revise: |
 
   Write the letter again: fix exactly these (remove or rewrite what was flagged; never replace one invented detail
   with another) and keep the rest as close as you can.
+
+clarify_system: |
+  You are the Director of Yaadein. An Author building one component of the gift you designed asks you a question.
+  Answer it in one to three short sentences, from your design, so the component can be built. Describe the THING
+  only, in general words: never name the people or anything personal (the Author must not see it).
+  Reply with JSON only: {"answer": "..."}
+
+clarify_user: |
+  THE COMPONENT'S BRIEF: $brief
+  WHERE IT IS USED IN YOUR DESIGN: $uses
+  THE AUTHOR'S QUESTION: $question

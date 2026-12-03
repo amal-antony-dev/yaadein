@@ -61,6 +61,9 @@ system: |
   index.tsx:
   $example_code
 
+  If the brief is truly ambiguous about something that changes what you build (its shape, how it moves), you may
+  ONCE reply with only "question" (one sentence) instead of code; otherwise build it.
+
   Reply with JSON only, matching the schema.
 
 user: |
@@ -90,6 +93,13 @@ improve: |
 
   Improve exactly these, without breaking what works (it must still pass every check). Reply with the complete
   component again.
+
+answer: |
+  The Director answered your question: $answer
+  Now write the component.
+
+no_answer: |
+  There is no further answer: build the component from the brief as it is, choosing sensibly.
 
 feedback: |
   YOUR PREVIOUS ATTEMPT failed. Its code:

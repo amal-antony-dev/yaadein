@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from yaadein.builder import player_build, sourcer
 from yaadein.builder.orchestrator import Made, StepContext, run_parallel
-from yaadein.builder.state import ComponentState, Issue
+from yaadein.builder.state import AgentMessage, ComponentState, Issue
 from yaadein.builder.validate import validate
 from yaadein.builder.verifier import component_test as CT
 from yaadein.core import harness, kit, llm, storage
@@ -89,7 +89,8 @@ class AuthorOut(BaseModel):
     animations: list[str] = []
     anchors: list[AnchorSpec] = []       # environments: every named spot it registers
     shows: list[str] = []                # environments: what the place visibly contains (for matching)
-    code: str
+    question: str = ""                   # instead of code, once: a question for the Director about the brief
+    code: str = ""
 
 
 class JudgeVerdict(BaseModel):
@@ -318,7 +319,10 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
             else:
                 issues = [Issue(path=name, rule="schema", message=f"{'.'.join(map(str, x['loc']))}: {x['msg']}")
                           for x in e.errors()[:5]]
-        if out is not None:
+        if out is not None and out.question.strip() and not out.code.strip():
+            issues = [Issue(path=name, rule="question", message=out.question.strip()[:400])]
+            out = None                       # nothing to build yet: build_one asks the Director
+        elif out is not None:
             issues = code_issues(out, brief, kind)
         if out is not None and not issues:
             meta = component(name, kind, version, out)
@@ -400,6 +404,49 @@ async def _record(build_id, name, kind, n, brief, model, out, issues, keys, verd
 
 # ---- one component, then the step ------------------------------------------------------------------------------------
 
+class Answer(BaseModel):
+    answer: str
+
+
+async def clarify(ctx: StepContext, name: str, question: str) -> str | None:
+    """An Author's question, answered by the Director from the design of the scenes that use this component. The
+    answer is checked (short; none of the gift's people named: the Author never sees personal content) and the
+    exchange is recorded in the build state's messages. None if no answer passes."""
+    from yaadein.builder import director
+    uses = [s.design for s in ctx.state.scenes for m in s.matches if m.get("build") == name]
+    context = json.dumps([{"setting": u["setting"]["what"], "objects": [o["what"] for o in u["objects"]],
+                           "interaction": u["interaction"]} for u in uses][:3], ensure_ascii=False)
+    gift = await db.fetchrow("SELECT sender_name, recipient_name, nickname FROM gifts WHERE id = $1", ctx.state.gift_id)
+    names = [v for v in (gift.values() if gift else []) if v]
+
+    def check(a: Answer) -> list[Issue]:
+        out = []
+        if not a.answer.strip() or len(a.answer) > 400:
+            out.append(Issue(path="answer", rule="answer_length", message="answer in one to three short sentences"))
+        leaked = [n for n in names if re.search(rf"(?<!\w){re.escape(n.lower())}(?!\w)", a.answer.lower())]
+        if leaked:
+            out.append(Issue(path="answer", rule="personal_content", message=(
+                "don't name the people: the component is generic and reusable; describe the thing only")))
+        return out
+    try:
+        a = await director.ask(ctx, "clarify", name, director.P.render("clarify_system"),
+                               director.P.render("clarify_user", brief=ctx.state.components[name].brief.what,
+                                                 question=question, uses=context),
+                               Answer, check, 600, temperature=0.3)
+    except Exception as e:   # noqa: BLE001 (no answer: the Author builds from the brief as it is)
+        log.info("no answer for %s: %s", name, e)
+        harness.record("builder", "clarify_unanswered", rule=type(e).__name__)
+        return None
+    text = a.answer.strip()
+
+    def note(state) -> None:
+        state.messages.append(AgentMessage(kind="clarify", sender=f"author:{name}", to="director", about=name,
+                                           text=question, answer=text))
+    await ctx.apply(note)
+    harness.record("builder", "clarified")
+    return text
+
+
 def _score(result: dict) -> int:
     v = result.get("verdict")
     return v.score if v is not None else 3       # unjudged: passed the code checks only
@@ -426,6 +473,7 @@ async def build_one(ctx: StepContext, name: str) -> None:
     passes: list[dict] = []
     last: dict = {}
     tried = 0
+    asked = False                          # one question per component
     for n in range(c.attempts + 1, c.attempts + 1 + MAX_ATTEMPTS):
         try:
             last = await attempt(ctx, name, brief, n, messages, system, assets)
@@ -434,6 +482,13 @@ async def build_one(ctx: StepContext, name: str) -> None:
             last = {"passed": False, "issues": [Issue(path=name, rule="unavailable", message=str(e)[:300])]}
             break
         tried += 1
+        question = next((i.message for i in last.get("issues", []) if i.rule == "question"), None)
+        if question is not None:
+            answer = await clarify(ctx, name, question) if not asked else None
+            asked = True
+            messages.append({"role": "user", "content": P.render("answer", answer=answer) if answer
+                             else P.render("no_answer")})
+            continue
         if last["passed"]:
             passes.append(last)
             if _clean(last):

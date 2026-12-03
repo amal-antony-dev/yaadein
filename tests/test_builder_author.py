@@ -320,3 +320,31 @@ def test_an_effect_author_sees_both_kinds_of_effect():
 def test_an_environment_author_sees_the_anchor_rules_and_a_kit_place():
     system, user = A.prompt(ENV_BRIEF, "env", "low_poly")
     assert "kit:env/quiet_corridor" in system and "<Anchor name=" in system and "seat_left" in user
+
+
+async def test_an_author_may_ask_the_director_once(ctx, monkeypatch, database):
+    await database.execute("UPDATE gifts SET sender_name = 'Rohan', recipient_name = 'Kavya', nickname = 'Kavu' "
+                           "WHERE id = $1", ctx.state.gift_id)
+    fake_render(monkeypatch, [[]])
+    ask = {"description": "x", "question": "Is the lantern round or square?"}
+    leaky = {"answer": "Round, like the one Kavu hung up."}                 # names a person: repaired
+    clean = {"answer": "Round, a paper lantern with a small handle."}
+    fake = FakeModel([ask, leaky, clean, reply(), GOOD_JUDGE])
+    monkeypatch.setattr(llm_client, "complete_json", fake)
+    await A.build_one(ctx, "paper_lantern")
+    assert "don't name the people" in fake.calls[2]["messages"][-1]["content"]
+    assert "Round, a paper lantern with a small handle." in fake.calls[3]["messages"][-1]["content"]
+    assert "Kavu" not in " ".join(m["content"] for m in fake.calls[3]["messages"])    # the Author never saw it
+    assert ctx.state.components["paper_lantern"].status == "done"
+    (msg,) = ctx.state.messages
+    assert msg.kind == "clarify" and msg.sender == "author:paper_lantern" and msg.answer.startswith("Round")
+
+
+async def test_a_second_question_gets_no_answer(ctx, monkeypatch):
+    fake_render(monkeypatch, [[]])
+    q = {"description": "x", "question": "Round or square?"}
+    fake = FakeModel([q, {"answer": "Round."}, q, reply(), GOOD_JUDGE])
+    monkeypatch.setattr(llm_client, "complete_json", fake)
+    await A.build_one(ctx, "paper_lantern")
+    assert "build the component from the brief as it is" in fake.calls[3]["messages"][-1]["content"]
+    assert len(ctx.state.messages) == 1 and ctx.state.components["paper_lantern"].status == "done"
