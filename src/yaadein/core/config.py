@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     polypizza_key: str = ""                        # kit-building only (core/polypizza.py), never at gift runtime
+    visual_fit_check: bool = False                 # render each "fits" prop and let the vision judge confirm it (M4)
     retrieval_learning: bool = False               # ranking uses outcomes (retrieval/learning.py); on only after evals
     author_sources_models: bool = True             # the Author may get Poly Pizza models (builder/sourcer.py); needs the key
     gemini_model: str = "gemini-3.1-flash-lite"   # interviewer (locked 2026-11-22)

@@ -370,6 +370,7 @@ async def step(ctx: StepContext) -> None:
             m = await match_scene(ctx, i, scene, design.theme.style, names, planned, log)
         except StepFailed as e:
             raise BuildFailed(f"match: scene {i} still breaks rules after repairs ({e})") from None
+        m = await visual_fit(ctx, scene, m, design.theme.style, names)
         matches.append((i, m))
         verdicts = {v.element: v for v in m.verdicts}
         for entry in log:                # retrieval learning: what was shown, what the Matcher chose
@@ -384,6 +385,47 @@ async def step(ctx: StepContext) -> None:
         ctx.state.scenes[i].matches = [{**v.model_dump(), **({"build": uses[(i, v.element)]} if (i, v.element) in uses else {})}
                                        for v in m.verdicts]
     ctx.state.components = {name: ComponentState(brief=b) for name, b in briefs.items()}
+
+
+async def visual_fit(ctx: StepContext, scene: SceneDesign, m: SceneMatch, style: str, names: list[str]) -> SceneMatch:
+    """The visual fit check (M4; only with settings.visual_fit_check): each prop the Matcher says FITS is rendered
+    in the test studio with the Matcher's parameters, and the vision judge compares the render with the element's
+    description. "Not it" turns the verdict into "almost": a new version of that component, with a brief made by code
+    from the component's own description and the judge's notes (never the design text: it may be personal)."""
+    if not settings().visual_fit_check:
+        return m
+    import tempfile
+    from types import SimpleNamespace
+    from pathlib import Path
+    from yaadein.builder import author, verify
+    from yaadein.builder.verifier import component_test as CT
+    whats = {eid: what for eid, _, what in elements(scene)}
+    cat = kit.catalogue()
+    for v in m.verdicts:
+        c = cat.get(v.component or "")
+        if v.verdict != "fits" or c is None or c.kind != "prop":
+            continue
+        with tempfile.TemporaryDirectory(prefix="yaadein-fit-") as tmp:
+            script, manifest = CT.test_gift(c.ref, "prop", v.element, v.params, c.animations,
+                                            list(c.footprint) if c.footprint else None, style)
+            gift = CT.write_gift(Path(tmp) / "gift", script, manifest)
+            rep_ = await CT.render(gift, await verify.player(), Path(tmp) / "shots", "prop", v.element, False)
+            if not (rep_.before and rep_.after and rep_.before.exists() and rep_.after.exists()):
+                continue
+            verdict, model, tokens = await author.judge(SimpleNamespace(id=v.element, what=whats.get(v.element, "")),
+                                                        style, "prop", rep_.before, rep_.after)
+        if verdict is None or (verdict.looks_like_brief and verdict.score >= 3):
+            harness.record("builder", "visual_fit", rule="confirmed" if verdict else "unjudged")
+            continue
+        notes = "; ".join(verdict.problems[:3])
+        what = f"{c.description.rstrip('.')}, changed so that it fits: {notes}" if notes else c.description
+        if any(n and re.search(rf"(?<!\w){re.escape(n.lower())}(?!\w)", what.lower()) for n in names):
+            what = c.description                     # the judge echoed a name: keep only the component's own words
+        v.verdict, v.missing = "almost", notes or "the render doesn't look like the design's element"
+        v.brief = BriefDraft(name=v.element, what=what, animations=c.animations,
+                             params={n: str(sp.get("description") or n) for n, sp in c.params.get("properties", {}).items()})
+        harness.record("builder", "visual_fit", rule="rejected", score=verdict.score)
+    return m
 
 
 async def build_components(ctx: StepContext) -> None:

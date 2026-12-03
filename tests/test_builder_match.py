@@ -244,3 +244,48 @@ def test_different_things_of_the_same_kind_stay_separate():
     a = ComponentBrief(id="paper_lantern", kind="prop", what="a small glowing paper lantern that floats upward when tapped")
     c = ComponentBrief(id="steel_tumblers", kind="prop", what="two steel filter coffee tumblers that clink together")
     assert len(M._merge_near_duplicates({"paper_lantern": a, "steel_tumblers": c})[0]) == 2
+
+
+# ---- the visual fit check (M4) ------------------------------------------------------------------------------------
+
+@pytest.fixture
+def fit_check(monkeypatch, tmp_path):
+    from yaadein.builder import verify as V
+    from yaadein.builder.verifier import component_test as CT
+    from yaadein.core.config import settings
+    monkeypatch.setattr(settings(), "visual_fit_check", True)
+    monkeypatch.setattr(V, "_player", tmp_path)
+
+    async def render(gift, dist, out, kind, name, animated, surfaces=None):
+        out.mkdir(parents=True, exist_ok=True)
+        for f in ("before.png", "after.png"):
+            (out / f).write_bytes(b"png")
+        return CT.ComponentReport(before=out / "before.png", after=out / "after.png")
+    monkeypatch.setattr(CT, "render", render)
+
+
+def judged(monkeypatch, verdict):
+    from test_builder_design import FakeModel
+    monkeypatch.setattr(llm_client, "complete_json", FakeModel([verdict]))
+
+
+async def test_a_fit_the_judge_rejects_becomes_a_new_version(fit_check, monkeypatch):
+    judged(monkeypatch, {"looks_like_brief": False, "score": 2, "problems": ["it is a box, not a paper cone"]})
+    m = await M.visual_fit(None, SCENE, M.SceneMatch.model_validate(verdicts()), "low_poly", NAMES)
+    v = next(x for x in m.verdicts if x.element == "object_0")
+    assert v.verdict == "almost" and "paper cone" in v.missing and v.component == "kit:prop/snack_packet@1"
+    assert v.brief.name == "object_0" and "paper cone" in v.brief.what and "label" in v.brief.params
+
+
+async def test_a_confirmed_fit_stays_and_names_never_reach_a_brief(fit_check, monkeypatch):
+    judged(monkeypatch, {"looks_like_brief": True, "score": 4, "problems": []})
+    m = await M.visual_fit(None, SCENE, M.SceneMatch.model_validate(verdicts()), "low_poly", NAMES)
+    assert next(x for x in m.verdicts if x.element == "object_0").verdict == "fits"
+    judged(monkeypatch, {"looks_like_brief": False, "score": 1, "problems": ["not Kavu's packet"]})
+    m = await M.visual_fit(None, SCENE, M.SceneMatch.model_validate(verdicts()), "low_poly", NAMES)
+    assert "Kavu" not in next(x for x in m.verdicts if x.element == "object_0").brief.what
+
+
+async def test_the_visual_fit_check_is_off_by_default():
+    m = M.SceneMatch.model_validate(verdicts())
+    assert await M.visual_fit(None, SCENE, m, "low_poly", NAMES) is m
