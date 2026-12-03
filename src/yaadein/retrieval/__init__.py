@@ -37,7 +37,7 @@ COLLECTION = "kit"
 
 def card(c: KitComponent) -> str:
     """What a component is, in words a search can match against a designed element. Made by code from its metadata."""
-    parts = [f"{c.kind}: {c.description}"]
+    parts = [f"{c.kind}: {c.description.strip().rstrip('.')}"]
     if c.shows:
         parts.append("shows " + "; ".join(c.shows))
     props = c.params.get("properties", {})

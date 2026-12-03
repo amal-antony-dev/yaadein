@@ -115,3 +115,7 @@ def test_one_object_split_into_parts_is_flagged():
 def M_SCENE():
     from test_builder_match import SCENE
     return SCENE
+
+
+def test_a_card_has_no_doubled_full_stop():
+    assert ".." not in R.card(kit.catalogue()["kit:env/train_interior@1"])

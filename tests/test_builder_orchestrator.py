@@ -308,3 +308,17 @@ async def test_a_late_heartbeat_keeps_a_claim_nobody_took(database, accepted):
     assert await database.fetchval(Q.renew_build_claim, build_id, "me", 180) == build_id
     await database.execute("UPDATE builds SET locked_by = 'other' WHERE id = $1", build_id)
     assert await database.fetchval(Q.renew_build_claim, build_id, "me", 180) is None
+
+
+async def test_a_build_run_outside_the_worker_still_records_its_signals(database, accepted):
+    """An eval or the CLI calls run() directly: its harness signals must not be lost (they were, once)."""
+    from yaadein.core import harness
+    build_id = await _new_build(database, accepted)
+
+    async def noisy(ctx):
+        harness.record("builder", "repair", rule="greeting", attempt=1)
+    assert not harness.active()
+    assert await O.run(build_id, _fake_steps([], texts=noisy)) == "ready"
+    kinds = {(r["kind"], r["rule"]) for r in await database.fetch(
+        "SELECT kind, rule FROM harness_events WHERE gift_id = $1", accepted[0])}
+    assert ("repair", "greeting") in kinds and ("ready", None) in kinds

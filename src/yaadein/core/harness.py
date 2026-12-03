@@ -21,16 +21,26 @@ from uuid import UUID
 
 log = logging.getLogger(__name__)
 _buffer: ContextVar[dict | None] = ContextVar("harness_buffer", default=None)
+_warned: set[bool] = set()
 
 
 def record(stage: str, kind: str, rule: str | None = None, model: str | None = None, on_success: bool = False,
            **details) -> None:
     """on_success=True: a sender signal that only counts if the step completes (call confirm())."""
     buf = _buffer.get()
-    if buf is None:
+    if buf is None:   # outside a collecting block: the event is lost. Say so (once), so a gap can't hide.
+        if not _warned:
+            _warned.add(True)
+            log.warning("harness event %s.%s recorded outside harness.collecting(): not saved (wrap the step)",
+                        stage, kind)
         log.debug("harness %s.%s rule=%s model=%s %s", stage, kind, rule, model, details)
         return
     (buf["pending"] if on_success else buf["events"]).append((stage, kind, rule, model, details))
+
+
+def active() -> bool:
+    """Whether signals recorded now will be saved (a collecting block is open)."""
+    return _buffer.get() is not None
 
 
 def confirm() -> None:

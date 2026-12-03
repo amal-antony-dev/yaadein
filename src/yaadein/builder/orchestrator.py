@@ -200,9 +200,19 @@ async def run(build_id: int, steps: dict[str, StepHandler] | None = None, job: t
     job=(job id, worker name): the job whose lease the heartbeat keeps alive while the build runs."""
     steps = steps or default_steps()
     owner = owner or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
-    if await db.fetchrow(Q.claim_build, build_id, owner, CLAIM_SECONDS) is None:
+    claimed = await db.fetchrow(Q.claim_build, build_id, owner, CLAIM_SECONDS)
+    if claimed is None:
         log.info("build %s is held by another worker", build_id)
         return None
+    if harness.active():                       # the caller (the build worker) collects this build's signals
+        return await _claimed(build_id, steps, job, owner)
+    async with harness.collecting(claimed["gift_id"]):   # any other caller (an eval, the CLI): record them here
+        result = await _claimed(build_id, steps, job, owner)
+        harness.confirm()
+        return result
+
+
+async def _claimed(build_id: int, steps: dict[str, StepHandler], job: tuple[int, str] | None, owner: str) -> Status | None:
     work = asyncio.create_task(_run(build_id, steps, owner))
     lost = asyncio.Event()                     # set by the heartbeat when the claim is gone
     beat = asyncio.create_task(_heartbeat(build_id, owner, job, work, lost))

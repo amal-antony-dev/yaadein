@@ -98,3 +98,12 @@ async def test_concept_choices_and_tweaks_are_recorded(client):
     assert (await events(gid, "chosen"))[0]["rule"] in ("journey", "explore", "grows")
     assert await events(gid, "accept") and (await events(gid, "round"))[0]["rule"] == "ok"
     assert all(word not in json.dumps(e, default=str) for e in await events(gid) for word in SECRET.split())
+
+
+def test_an_event_recorded_outside_a_collecting_block_is_reported_once(caplog, monkeypatch):
+    from yaadein.core import harness
+    monkeypatch.setattr(harness, "_warned", set())
+    with caplog.at_level("WARNING", logger="yaadein.core.harness"):
+        harness.record("builder", "repair", rule="x")
+        harness.record("builder", "repair", rule="y")
+    assert [r.getMessage() for r in caplog.records if "not saved" in r.getMessage()].__len__() == 1

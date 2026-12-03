@@ -29,7 +29,7 @@ from yaadein.builder import player_build  # noqa: E402
 from yaadein.builder.design import GiftDesign  # noqa: E402
 from yaadein.builder.orchestrator import run_parallel  # noqa: E402
 from yaadein.builder.state import BuildState, ComponentBrief, ComponentState  # noqa: E402
-from yaadein.core import storage  # noqa: E402
+from yaadein.core import harness, storage  # noqa: E402
 from yaadein.core.db import pool as db  # noqa: E402
 
 NAMES = ["Rohan", "Kavya", "Kavu"]
@@ -67,7 +67,8 @@ async def main() -> None:
         shutil.rmtree(player_build.components_dir(0), ignore_errors=True)
         start = datetime.now().astimezone()
         t0 = time.monotonic()
-        errors = await run_parallel(list(todo), lambda n: A.build_one(ctx, n))
+        async with harness.collecting(None):    # the Author's signals are kept, as in a real build
+            errors = await run_parallel(list(todo), lambda n: A.build_one(ctx, n))
         rows = await db.fetch("SELECT * FROM author_attempts WHERE build_id IS NULL AND created_at >= $1 ORDER BY component, attempt", start)
     finally:
         await db.close_pool()
