@@ -12,7 +12,6 @@ import logging
 from pydantic import BaseModel
 
 from yaadein.core import harness, llm
-from yaadein.core.config import settings
 
 log = logging.getLogger(__name__)
 SYSTEM = """You check texts a person wrote for a private gift to someone they care about (a birthday, an
@@ -28,7 +27,8 @@ class Verdict(BaseModel):
 
 
 def models() -> list[str]:
-    return list(dict.fromkeys(m for m in (settings().texts_checker_model, "openai/gpt-oss-20b") if m))
+    from yaadein.core import models as table
+    return table.for_role("safety")
 
 
 async def check(texts: dict[str, str]) -> list[str]:

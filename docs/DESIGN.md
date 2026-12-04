@@ -79,7 +79,9 @@ us. The language plumbing stays (a language field, texts per language), but isn'
 | Author | by availability: Groq `gpt-oss-120b`, `qwen3.8-27b`, then Gemini `3.5-flash-lite`, `3.1-flash-lite` | a busy model is skipped, not waited for |
 | Component judge (vision) | Gemini `3.5-flash-lite`, `3.1-flash-lite`, `3.7-flash` | Groq offers no vision model on our account |
 
-Each role uses a different model so each gets its own free-tier budget (about 15–20 concept rounds a day).
+**One table:** `core/models.py` gives each role its ordered models (`python -m yaadein.core.models` prints it); the
+per-role settings are the defaults and `MODELS` in `.env` overrides any role, so switching to paid models is one
+setting. Each role uses a different model so each gets its own free-tier budget (about 15–20 concept rounds a day).
 Switching to paid models is a settings change. **Free tiers aren't for real senders:** several train on prompts and
 their limits don't fit a product; a paid tier is required before any real user.
 

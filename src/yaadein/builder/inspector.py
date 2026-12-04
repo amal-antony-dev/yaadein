@@ -17,8 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from yaadein.builder.design import SceneDesign
 from yaadein.builder.orchestrator import Made, StepContext
 from yaadein.builder.state import Issue
-from yaadein.core import harness, llm
-from yaadein.core.config import settings
+from yaadein.core import harness, llm, models
 from yaadein.core.db import pool as db
 from yaadein.core.prompts import load_prompts
 
@@ -49,7 +48,7 @@ async def storyboard(ctx: StepContext, scenes: list[tuple[str, SceneDesign, Path
         messages = [{"role": "user", "content": P.render("storyboard_user", design=_describe(design)),
                      "images": [shot.read_bytes()]}]
         verdict = None
-        for model in settings().judge_models:          # availability first, like the Author's judge
+        for model in models.for_role("judge"):          # availability first, like the Author's judge
             try:
                 r = await llm.complete_json(model, P.render("storyboard_system"), messages, StoryVerdict,
                                             temperature=0.2, max_tokens=800, max_wait=60)

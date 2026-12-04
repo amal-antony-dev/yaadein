@@ -25,8 +25,7 @@ from yaadein.builder.state import Issue, TextsState
 from yaadein.builder.validate import validate
 from yaadein.concepts.brief import Brief, load_brief
 from yaadein.concepts.schemas import Concept
-from yaadein.core import harness, kit, llm
-from yaadein.core.config import settings
+from yaadein.core import harness, kit, llm, models
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 from yaadein.core.prompts import load_prompts
@@ -133,7 +132,7 @@ def prompt(brief: Brief, concept: Concept, design: GiftDesign) -> tuple[str, str
 
 async def review(ctx: StepContext, brief: Brief, draft: Letter, n: int) -> list[Finding]:
     """The checker's findings on one draft (an empty list: faithful and safe)."""
-    model = settings().texts_checker_model
+    model = models.first("texts_checker")
     messages = [{"role": "user", "content": C.render("check_user", brief=brief.text, letter=draft.letter,
                                                       signoff=draft.signoff)}]
     last = {"raw": ""}

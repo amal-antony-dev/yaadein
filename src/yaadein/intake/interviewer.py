@@ -11,8 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
-from yaadein.core import harness, llm
-from yaadein.core.config import settings
+from yaadein.core import harness, llm, models
 from yaadein.core.prompts import load_prompts
 from yaadein.intake.checks import question_problem
 from yaadein.intake.machine import MAX_FOLLOW_UPS, Snapshot
@@ -73,7 +72,7 @@ def turn_problem(turn: Turn, snap: Snapshot) -> tuple[str, str] | None:
 
 
 async def next_turn(basics: dict, snap: Snapshot) -> Turn:
-    model = settings().gemini_model
+    model = models.first("interviewer")
     system = system_prompt(basics, snap)
     messages = [{"role": "user", "content": model_input(basics, snap)}]
     turn: Turn | None = None

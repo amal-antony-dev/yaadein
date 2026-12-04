@@ -16,7 +16,7 @@ from yaadein.concepts import catalogue
 from yaadein.concepts.brief import Brief
 from yaadein.concepts.checks import concept_issues
 from yaadein.concepts.schemas import Concept, Invention, Judgement, Refinement
-from yaadein.core import harness, llm
+from yaadein.core import harness, llm, models
 from yaadein.core.config import settings
 from yaadein.core.prompts import load_prompts
 
@@ -48,15 +48,15 @@ def _target_help(target: str) -> str:
 
 
 def _model() -> str:
-    return settings().concept_model
+    return models.first("concepts")
 
 
 def _judge_model() -> str:
-    return settings().judge_model or settings().concept_model
+    return models.first("concept_judge")
 
 
 def _planner_model() -> str:
-    return settings().planner_model or settings().concept_model
+    return models.first("planner")
 
 
 async def _call(system: str, messages: list[dict], schema, temperature: float, model: str | None = None,

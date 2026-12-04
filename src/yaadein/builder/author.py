@@ -13,7 +13,7 @@ then the next attempt gets the previous code and exactly what went wrong.
 A passing attempt becomes gift:<kind>/<name>@draft<n> in the build's own components (player_build.components_dir).
 None passing: the component falls back to "by_hand" and the build pauses as in M3a. EVERY attempt is recorded in
 author_attempts (training-ready: brief, code, checks, screenshots, verdict, pass/fail and why), failures included.
-Models are tried in order of availability (settings.author_models / judge_models).
+Models are tried in order of availability (the "author" and "judge" roles of the model table, core/models.py).
 """
 
 import asyncio
@@ -34,8 +34,8 @@ from yaadein.builder.orchestrator import Made, StepContext, run_parallel
 from yaadein.builder.state import AgentMessage, ComponentState, Issue
 from yaadein.builder.validate import validate
 from yaadein.builder.verifier import component_test as CT
-from yaadein.core import harness, kit, llm, storage
-from yaadein.core.config import ROOT, settings
+from yaadein.core import harness, kit, llm, models, storage
+from yaadein.core.config import ROOT
 from yaadein.core.db import pool as db
 from yaadein.core.prompts import load_prompts
 from yaadein.core.schemas.scene import Anchor, KitComponent, Manifest, Script
@@ -283,7 +283,7 @@ async def judge(brief, style: str, kind: str, before: Path, after: Path) -> tupl
     messages = [{"role": "user", "content": P.render("judge_user", brief=brief.what, what_images=what),
                  "images": [before.read_bytes(), after.read_bytes()]}]
     try:
-        model, r = await _call(settings().judge_models, P.render("judge_system", style=style), messages, JudgeVerdict,
+        model, r = await _call(models.for_role("judge"), P.render("judge_system", style=style), messages, JudgeVerdict,
                                1200, 0.2)
         return JudgeVerdict.model_validate_json(r.raw), model, r.tokens or 0
     except (llm.LLMError, ValidationError) as e:
@@ -305,7 +305,7 @@ async def attempt(ctx: StepContext, name: str, brief, n: int, messages: list[dic
     version = f"draft{n}"
     work = Path(tempfile.mkdtemp(prefix=f"yaadein-author-{name}-"))
     try:
-        model, r = await _call(settings().author_models, system, messages, AuthorOut, MAX_TOKENS, 0.5)
+        model, r = await _call(models.for_role("author"), system, messages, AuthorOut, MAX_TOKENS, 0.5)
         tokens += r.tokens or 0
         messages.append({"role": "assistant", "content": r.raw})
         try:

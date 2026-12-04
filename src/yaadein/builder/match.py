@@ -28,7 +28,7 @@ from yaadein.builder.design import GiftDesign, SceneDesign
 from yaadein.builder.orchestrator import BuildFailed, Made, Pause, StepContext, StepFailed, attempt
 from yaadein.builder.state import ComponentBrief, ComponentState, Issue
 from yaadein.concepts.brief import load_brief
-from yaadein.core import harness, kit, llm
+from yaadein.core import harness, kit, llm, models
 from yaadein.core.config import settings
 from yaadein.core.db import pool as db
 from yaadein.core.prompts import load_prompts
@@ -330,7 +330,7 @@ async def match_scene(ctx: StepContext, index: int, scene: SceneDesign, style: s
     """planned: briefs from earlier scenes (name -> what), so the same thing keeps the same name and merges.
     log: filled with what retrieval showed per element."""
     system, user = prompt(scene, style, planned, await candidates(scene, style, log))
-    model = settings().matcher_model
+    model = models.first("matcher")
     messages = [{"role": "user", "content": user}]
     last = {"raw": ""}
 
