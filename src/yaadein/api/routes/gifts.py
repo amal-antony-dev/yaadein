@@ -14,8 +14,10 @@ the private edit link, which is shown only there (never stored, never in an even
 """
 
 import asyncio
+import json
 import logging
 import mimetypes
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
@@ -242,3 +244,39 @@ async def preview(path: str, gift_id: UUID = Depends(require_sender)):
     if not storage.exists(key):
         raise HTTPException(status_code=404)
     return FileResponse(storage.local_path(key), media_type=mimetypes.guess_type(path)[0], headers=PRIVATE)
+
+
+# ---- the sender's finishing screens (half 2 of the sender app: plain HTML, static/finish/) --------------------------
+# Served under /gifts/<id>/ so the sender's cookie comes along; its CSS and JS are plain static files.
+
+FINISH = Path(__file__).parents[1] / "static" / "finish" / "index.html"
+
+
+@router.get("/{gift_id}/finish", include_in_schema=False)
+async def finish(gift_id: UUID = Depends(require_sender)):
+    return HTMLResponse(FINISH.read_text(), headers=PRIVATE)
+
+
+@router.get("/{gift_id}/texts")
+async def texts(gift_id: UUID = Depends(require_sender)):
+    """The gift's texts with their limits, while the built gift waits for approval (after publishing: the edit link)."""
+    build = await db.fetchrow(Q.latest_build, gift_id)
+    manifest = ((build["state"].get("texts") or {}).get("manifest") if build else None) or {}
+    if not build or build["status"] != "ready" or not manifest.get("editables"):
+        raise HTTPException(status_code=404, detail="Your gift's texts aren't ready yet.")
+    eds = manifest["editables"]
+    order: dict[str, int | None] = {}   # text id -> its scene number (None: the ending), in the order they're seen
+    try:
+        script = json.loads(await asyncio.to_thread(storage.get, f"{build['state']['package']}/scene.json"))
+        for n, scene in enumerate(script["scenes"], 1):
+            for cue in scene["timeline"]:
+                if cue.get("do") == "show" and cue.get("text") in eds:
+                    order.setdefault(cue["text"], n)
+        for key in ("text", "then"):
+            if (script.get("ending") or {}).get(key) in eds:
+                order.setdefault(script["ending"][key], None)
+    except (OSError, KeyError, ValueError):
+        pass
+    order.update({k: None for k in eds if k not in order})
+    return {"texts": [{"id": k, "scene": order[k], "value": eds[k]["value"], "kind": eds[k].get("kind", "short-text"),
+                       "max_chars": eds[k]["max_chars"], "max_lines": eds[k].get("max_lines")} for k in order]}

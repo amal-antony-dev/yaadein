@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     polypizza_key: str = ""                        # kit-building only (core/polypizza.py), never at gift runtime
     models: dict[str, list[str]] = {}             # role -> models, overriding the per-role settings (core/models.py)
+    safety_check: bool = True                      # check texts senders edit (core/safety.py); off only for test servers
     visual_fit_check: bool = False                 # render each "fits" prop and let the vision judge confirm it (M4)
     retrieval_learning: bool = False               # ranking uses outcomes (retrieval/learning.py); on only after evals
     author_sources_models: bool = True             # the Author may get Poly Pizza models (builder/sourcer.py); needs the key

@@ -243,3 +243,23 @@ async def test_after_publishing_texts_change_through_the_edit_link(client, ready
     await act(client, ready, APPROVE)
     r = await act(client, ready, {"type": "edit_texts", "edits": {"train.line1": "x"}}, key="key-0009")
     assert r.status_code == 409 and "edit link" in r.json()["detail"]
+
+
+# ---- the finishing screens' routes ----------------------------------------------------------------------------------
+
+async def test_the_finishing_page_and_the_texts_are_for_the_sender_only(client, ready):
+    page = await client.get(f"/gifts/{ready}/finish")
+    assert page.status_code == 200 and "/static/finish/finish.js" in page.text and page.headers["cache-control"] == "private, no-store"
+    texts = (await client.get(f"/gifts/{ready}/texts")).json()["texts"]
+    assert [t["id"] for t in texts][:2] == ["train.line1", "train.line2"] and texts[-1]["id"] == "signoff"
+    assert texts[0]["scene"] == 1 and texts[-1]["scene"] is None
+    line = next(t for t in texts if t["id"] == "train.line1")
+    assert line["value"].startswith("Chennai Mail") and line["max_chars"] == 60 and line["kind"] == "short-text"
+    client.cookies.clear()
+    assert (await client.get(f"/gifts/{ready}/finish")).status_code == 404
+    assert (await client.get(f"/gifts/{ready}/texts")).status_code == 404
+
+
+async def test_no_texts_before_the_gift_is_built(client, ready, database):
+    await database.execute("UPDATE builds SET status = 'running' WHERE gift_id = $1", ready)
+    assert (await client.get(f"/gifts/{ready}/texts")).status_code == 404

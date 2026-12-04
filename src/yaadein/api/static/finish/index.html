@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Your gift · Yaadein</title>
+  <link rel="stylesheet" href="/static/finish/finish.css">
+  <script type="module" src="/static/finish/finish.js"></script>
+</head>
+<body>
+<main id="app" aria-live="polite">
+
+  <!-- 1. building -->
+  <section id="building" class="view" hidden>
+    <p class="eyebrow">Making your gift</p>
+    <h1>We're building it now</h1>
+    <p class="lead">This takes a few minutes. You can leave this page open, or come back to it later.</p>
+    <ol id="progress" class="progress" aria-label="Progress"></ol>
+    <p id="waiting" class="note" hidden></p>
+  </section>
+
+  <!-- the build failed -->
+  <section id="failed" class="view" hidden>
+    <p class="eyebrow">Something went wrong</p>
+    <h1>We couldn't finish your gift</h1>
+    <p id="failedText" class="lead"></p>
+    <p class="note">Nothing you told us is lost. You can go back to the ideas and choose again.</p>
+    <a class="button" id="backToIdeas" href="/">Back to the ideas</a>
+  </section>
+
+  <!-- 2. preview -->
+  <section id="preview" class="view" hidden>
+    <p class="eyebrow">Your gift is ready</p>
+    <h1>Have a look</h1>
+    <p class="lead">This is exactly what they will see. Tap through it as they would.</p>
+    <div class="phone"><iframe id="previewFrame" title="Your gift" allow="autoplay"></iframe></div>
+    <div class="actions">
+      <button type="button" class="button quiet" data-go="texts">Change a text</button>
+      <button type="button" class="button" data-go="lock">It's ready</button>
+    </div>
+  </section>
+
+  <!-- 3. texts -->
+  <section id="texts" class="view" hidden>
+    <p class="eyebrow">Your words</p>
+    <h1>Change any text</h1>
+    <p class="lead">Each one fits the screen as long as it stays within its limit.</p>
+    <form id="textsForm" novalidate>
+      <div id="textFields"></div>
+      <p id="textsError" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" class="button quiet" data-go="preview">Back</button>
+        <button type="submit" class="button" id="saveTexts">Save</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 4. lock -->
+  <section id="lock" class="view" hidden>
+    <p class="eyebrow">Almost there</p>
+    <h1>Keep it just for them</h1>
+    <p class="lead">Only someone who knows the answer can open it.</p>
+    <form id="lockForm" novalidate>
+      <label class="field">
+        <span>What they see before opening it</span>
+        <input id="title" maxlength="80" value="A gift for you" autocomplete="off">
+      </label>
+
+      <fieldset class="choice">
+        <legend>How should it open?</legend>
+        <label><input type="radio" name="kind" value="question" checked> A question only they can answer</label>
+        <label><input type="radio" name="kind" value="password"> A password I'll give them</label>
+      </fieldset>
+
+      <div id="questionPart">
+        <label class="field">
+          <span>The question</span>
+          <input id="question" maxlength="120" placeholder="Where did we first meet?" autocomplete="off">
+        </label>
+        <div class="field">
+          <span>Answers that open it <small>(add the ways they might write it)</small></span>
+          <div id="answers"></div>
+          <button type="button" class="link" id="addAnswer">+ Another way to write it</button>
+        </div>
+      </div>
+
+      <div id="passwordPart" hidden>
+        <label class="field">
+          <span>The password <small>(at least 6 characters)</small></span>
+          <input id="password" maxlength="120" autocomplete="new-password">
+        </label>
+      </div>
+
+      <label class="field">
+        <span>A hint <small>(optional)</small></span>
+        <input id="hint" maxlength="120" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span>Don't let it open before <small>(optional)</small></span>
+        <input id="revealAt" type="datetime-local">
+      </label>
+
+      <p id="lockError" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" class="button quiet" data-go="preview">Back</button>
+        <button type="submit" class="button" id="approve">Publish</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 5. done -->
+  <section id="done" class="view" hidden>
+    <p class="eyebrow" id="doneEyebrow">Publishing…</p>
+    <h1 id="doneTitle">Your gift is on its way</h1>
+    <p class="lead" id="doneText"></p>
+
+    <div id="giftLinkBox" class="card" hidden>
+      <span class="label">The link to send them</span>
+      <a id="giftLink" class="url" target="_blank" rel="noopener"></a>
+      <div class="actions">
+        <button type="button" class="button quiet" id="copyGift">Copy</button>
+        <button type="button" class="button" id="shareGift" hidden>Share</button>
+      </div>
+    </div>
+
+    <div id="editLinkBox" class="card warn" hidden>
+      <span class="label">Your private edit link</span>
+      <p class="note">Save it now: it is shown only this once. With it you can change the texts later. Don't send it to them.</p>
+      <code id="editLink" class="url"></code>
+      <div class="actions"><button type="button" class="button quiet" id="copyEdit">Copy</button></div>
+    </div>
+
+    <div id="lostEdit" hidden>
+      <p class="note">Lost your edit link? You can make a new one (the old one stops working).</p>
+      <button type="button" class="button quiet" id="newEdit">Make a new edit link</button>
+    </div>
+    <p id="doneError" class="error" role="alert" hidden></p>
+  </section>
+
+  <section id="loading" class="view"><p class="lead">One moment…</p></section>
+  <section id="missing" class="view" hidden>
+    <h1>We can't find this gift</h1>
+    <p class="lead">Open it on the phone or computer you made it on.</p>
+  </section>
+</main>
+</body>
+</html>

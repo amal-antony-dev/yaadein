@@ -33,7 +33,8 @@ def models() -> list[str]:
 
 async def check(texts: dict[str, str]) -> list[str]:
     """Problems to show the sender (empty: fine). texts: editable id -> new text."""
-    if not texts:
+    from yaadein.core.config import settings
+    if not texts or not settings().safety_check:
         return []
     user = "\n".join(f"[{k}] {v}" for k, v in texts.items())
     for model in models():
