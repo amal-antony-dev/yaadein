@@ -31,7 +31,8 @@ export interface Script {
 }
 
 export interface Editable { value: string; kind?: "short-text" | "long-text"; max_chars: number; max_lines?: number | null }
-export interface Manifest { editables: Record<string, Editable> }
+export interface Photo { file: string; width: number; height: number; caption?: string | null }
+export interface Manifest { editables: Record<string, Editable>; photos?: Record<string, Photo> }
 
 export interface AnchorMeta { kind: "surface" | "point" | "viewpoint"; size?: [number, number] | null; holds?: number }
 export interface KitEntry {

@@ -39,6 +39,7 @@ class Element(BaseModel):
     id: str                       # unique in the gift, lowercase_with_underscores (e.g. "murukku_packet")
     what: str                     # what it is and how it looks, concretely
     does: list[str] = []          # what it must do: "tears open when tapped", "glows brighter while held"
+    photo: str | None = None      # objects only: the sender's photo it shows ("P1"); a kit photo component draws it
 
 
 class Setting(BaseModel):
@@ -109,8 +110,34 @@ def _norm(s: str) -> str:
     return " ".join(s.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').split()).strip()
 
 
-def design_issues(design: GiftDesign, concept: Concept) -> list[Issue]:
+def photo_issues(design: GiftDesign, concept: Concept, photos: set[str]) -> list[Issue]:
+    """Photos: only on objects, only the sender's, at most once per scene, and every photo the concept's scene
+    promises appears in that scene."""
     issues: list[Issue] = []
+    add = lambda path, rule, msg: issues.append(Issue(path=path, rule=rule, message=msg))  # noqa: E731
+    for i, s in enumerate(design.scenes):
+        p = f"scenes[{i}]"
+        for e in s.effects:
+            if e.photo:
+                add(f"{p}.effects.{e.id}", "photo_on_effect", f"a photo is shown by an object, not an effect: give "
+                                                              f"{e.photo} to an object (a frame, a print, a card)")
+        shown = [o.photo.upper() for o in s.objects if o.photo]
+        for o in s.objects:
+            if o.photo and o.photo.upper() not in photos:
+                add(f"{p}.objects.{o.id}.photo", "unknown_photo", f"'{o.photo}' isn't one of the sender's photos "
+                                                                  f"({', '.join(sorted(photos)) or 'there are none'})")
+        for dup in {x for x in shown if shown.count(x) > 1}:
+            add(f"{p}.objects", "photo_twice", f"{dup} is shown by two objects in this scene; show it once")
+        cs = concept.scenes[i] if i < len(concept.scenes) else None
+        for want in (cs.uses_photos if cs else []):
+            if want.upper() in photos and want.upper() not in shown:
+                add(f"{p}.objects", "photo_missing", f"the concept shows the sender's photo {want.upper()} in this "
+                                                     f"scene: give it to an object here (\"photo\": \"{want.upper()}\")")
+    return issues
+
+
+def design_issues(design: GiftDesign, concept: Concept, photos: set[str] = frozenset()) -> list[Issue]:
+    issues: list[Issue] = photo_issues(design, concept, {p.upper() for p in photos})
     add = lambda path, rule, msg: issues.append(Issue(path=path, rule=rule, message=msg))  # noqa: E731
 
     if len(design.scenes) != len(concept.scenes):
@@ -180,7 +207,7 @@ def design_issues(design: GiftDesign, concept: Concept) -> list[Issue]:
 # ---- the step -----------------------------------------------------------------------------------------------------
 
 def prompt(brief: Brief, concept: Concept, target: str, vibe: str | None) -> tuple[str, str]:
-    system = P.render("design_system")
+    system = P.render("design_system", photos=P.render("photos_some" if brief.photos else "photos_none"))
     user = P.render("design_user", brief=brief.text, concept=json.dumps(concept.model_dump(), ensure_ascii=False, indent=1),
                     target="phones and laptops" if target == "both" else "laptops only",
                     vibe=vibe or "let the memories decide", scenes=len(concept.scenes))
@@ -192,7 +219,7 @@ async def design_gift(ctx: StepContext, brief: Brief, concept: Concept, target: 
     system, user = prompt(brief, concept, target, vibe)
     try:
         return await director.ask(ctx, "design", "", system, user, GiftDesign,
-                                  lambda d: design_issues(d, concept), MAX_TOKENS, temperature=0.8)
+                                  lambda d: design_issues(d, concept, set(brief.photos)), MAX_TOKENS, temperature=0.8)
     except StepFailed as e:
         raise BuildFailed(f"design: no valid design after repairs ({e})") from None
 

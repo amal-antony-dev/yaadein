@@ -50,7 +50,9 @@ def test_gift(ref: str, kind: str, name: str, params: dict, animations: list[str
         return _env_gift(ref, params, anchors or {}, style)
     cues = [{"at": "start", "do": "camera", "use": "kit:cam/dolly@1", "from": "studio_start", "to": "plinth", "seconds": 1.5}]
     scene = {"id": "test", "title": "", "signature": True, "environment": {"use": STUDIO, "params": {"frame": frame_for(footprint)}}}
+    photos = _photo_params(ref)
     if kind == "prop":
+        params = {**{n: SAMPLE_ID for n in photos}, **params}   # a photo component shows the sample photo
         # the animation plays on a timer BEFORE the hint appears, so the before/after shots differ only by the
         # animation (a hint highlights the prop, and tapping removes the highlight: that must not count as motion);
         # then the hint, and a tap, to check the prop can be touched
@@ -78,7 +80,44 @@ def test_gift(ref: str, kind: str, name: str, params: dict, animations: list[str
     scene["timeline"] = cues
     script = {"format": 1, "player": "0.1.0", "target": "both", "theme": {**THEME, "style": style},
               "flow": "tap_to_continue", "scenes": [scene]}
+    if photos and kind == "prop":
+        return script, {"editables": {"photos.p1": {"value": SAMPLE_CAPTION, "max_chars": 60, "source": "caption"}},
+                        "photos": {SAMPLE_ID: {"file": f"media/{SAMPLE_ID}.jpg", "width": SAMPLE_SIZE[0],
+                                               "height": SAMPLE_SIZE[1], "caption": "photos.p1"}}}
     return script, {"editables": {}}
+
+
+SAMPLE_ID, SAMPLE_SIZE, SAMPLE_CAPTION = "p1", (640, 480), "The pier at sunset"
+
+
+def _photo_params(ref: str) -> list[str]:
+    from yaadein.core import kit
+    from yaadein.core.schemas.scene import photo_params
+    c = kit.catalogue().get(ref)
+    return photo_params(c) if c else []
+
+
+def sample_photo(size: tuple[int, int] = SAMPLE_SIZE) -> bytes:
+    """A made-up landscape photo (drawn in code, no people): a sky gradient, a sun, hills and water. Photo
+    components are tested and judged with it."""
+    import io
+    from PIL import ImageDraw
+    w, h = size
+    img = Image.new("RGB", size)
+    d = ImageDraw.Draw(img)
+    for y in range(h):                       # dusk sky into warm horizon
+        t = y / h
+        d.line([(0, y), (w, y)], fill=(int(40 + 200 * t), int(60 + 90 * t), int(120 - 30 * t)))
+    d.ellipse([w * 0.58, h * 0.38, w * 0.74, h * 0.59], fill=(255, 214, 140))
+    d.polygon([(0, h * 0.62), (w * 0.3, h * 0.45), (w * 0.55, h * 0.6), (w * 0.8, h * 0.5), (w, h * 0.62), (w, h), (0, h)],
+              fill=(52, 70, 60))
+    d.rectangle([0, h * 0.72, w, h], fill=(48, 88, 120))
+    for i in range(12):                      # light on the water
+        x = w * 0.66 + (i % 3 - 1) * 14
+        d.line([(x - 18 + i * 2, h * 0.75 + i * 7), (x + 18 - i * 2, h * 0.75 + i * 7)], fill=(250, 200, 140), width=2)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=88)
+    return out.getvalue()
 
 
 def _env_gift(ref: str, params: dict, anchors: dict, style: str) -> tuple[dict, dict]:
@@ -313,4 +352,7 @@ def write_gift(folder: Path, script: dict, manifest: dict) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "scene.json").write_text(json.dumps(script))
     (folder / "manifest.json").write_text(json.dumps(manifest))
+    for photo in manifest.get("photos", {}).values():
+        (folder / photo["file"]).parent.mkdir(exist_ok=True)
+        (folder / photo["file"]).write_bytes(sample_photo((photo["width"], photo["height"])))
     return folder

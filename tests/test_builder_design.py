@@ -158,7 +158,41 @@ def test_the_prompt_carries_the_brief_and_concept_but_never_the_kit():
     system, user = D.prompt(BRIEF, CONCEPT, "both", None)
     assert "Chennai Mail" in user and "murukku" in user.lower()
     assert "kit:" not in system + user and "component" not in (system + user).lower()
-    assert "NO photos and NO recorded voice" in system
+    assert "This gift has NO photos" in system and "NO recorded voice" in system
+
+
+def test_with_photos_the_director_is_told_how_to_show_them():
+    from dataclasses import replace
+    from uuid import uuid4
+    system, _ = D.prompt(replace(BRIEF, photos={"P1": uuid4()}), CONCEPT, "both", None)
+    assert '"photo": "P1"' in system and "NO photos" not in system
+    assert "component" not in system.lower()          # the kit stays hidden from the Director
+
+
+def _with_photo(design: D.GiftDesign, scene: int, photo: str | None, on_effect: bool = False) -> D.GiftDesign:
+    d = design.model_copy(deep=True)
+    if on_effect:
+        d.scenes[scene].effects = [D.Element(id="fx_photo", what="a soft warm glow around the window", photo=photo)]
+    else:
+        d.scenes[scene].objects[0].photo = photo
+    return d
+
+
+def test_photo_rules():
+    """Photos only on objects, only the sender's, once a scene, and every photo the concept's scene uses appears."""
+    DESIGN = D.GiftDesign.model_validate(valid_design())
+    concept = CONCEPT.model_copy(deep=True)
+    concept.scenes[1].uses_photos = ["P1"]
+    good = _with_photo(DESIGN, 1, "P1")
+    assert D.design_issues(good, concept, {"P1"}) == []
+    rules = lambda d, photos={"P1"}: [i.rule for i in D.design_issues(d, concept, photos)]  # noqa: E731
+    assert rules(DESIGN) == ["photo_missing"]                             # the concept promised P1 in scene 2
+    assert "unknown_photo" in rules(_with_photo(good, 0, "P9"))
+    twice = _with_photo(good, 1, "P1")
+    twice.scenes[1].objects[1].photo = "P1"
+    assert "photo_twice" in rules(twice)
+    assert "photo_on_effect" in rules(_with_photo(good, 0, "P1", on_effect=True))
+    assert rules(DESIGN, set()) == []                                     # no photos uploaded: nothing to show
 
 
 async def test_an_overloaded_model_falls_back_to_the_next(build, monkeypatch):

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import jsonschema
 
-from yaadein.core.schemas.scene import SCREEN_ANCHORS, KitComponent, Manifest, Script
+from yaadein.core.schemas.scene import SCREEN_ANCHORS, KitComponent, Manifest, Script, photo_params
 
 EXPECTED_KIND = {"environment": "env", "prop": "prop", "effect": "fx", "camera": "cam", "style": "text",
                  "transition": "transition", "music": "music", "sound": "music"}
@@ -62,6 +62,22 @@ def validate(script: Script, manifest: Manifest, kit: dict[str, KitComponent]) -
         add("scenes", "duplicate_scene", f"scene id '{dup}' is used twice")
 
     used_texts: set[str] = set()
+    used_photos: set[str] = set()
+
+    def photos(c: KitComponent | None, params: dict, path: str) -> None:
+        """Photo parameters must name one of the gift's photos; a shown photo shows its caption too."""
+        for name in photo_params(c) if c else []:
+            pid = params.get(name)
+            if pid is None:
+                continue
+            if pid not in manifest.photos:
+                add(f"{path}.params", "unknown_photo", f"{name}: '{pid}' isn't one of the gift's photos "
+                                                       f"({sorted(manifest.photos) or 'none'})")
+                continue
+            used_photos.add(pid)
+            if manifest.photos[pid].caption:
+                used_texts.add(manifest.photos[pid].caption)
+
     for si, scene in enumerate(script.scenes):
         sp = f"scenes[{si}:{scene.id}]"
         env = component(scene.environment.use, "environment", f"{sp}.environment", scene.environment.params)
@@ -75,6 +91,7 @@ def validate(script: Script, manifest: Manifest, kit: dict[str, KitComponent]) -
             if prop.id in props:
                 add(pp, "duplicate_prop", f"prop id '{prop.id}' is used twice in this scene")
             c = component(prop.use, "prop", pp, prop.params)
+            photos(c, prop.params, pp)
             props[prop.id] = c
             a = anchors.get(prop.at)
             if env and a is None:
@@ -87,6 +104,18 @@ def validate(script: Script, manifest: Manifest, kit: dict[str, KitComponent]) -
                     add(pp, "anchor_full", f"'{prop.at}' holds {a.holds} prop(s)")
                 if c and c.footprint and a.size and (c.footprint[0] > a.size[0] or c.footprint[1] > a.size[1]):
                     add(pp, "too_big", f"{c.ref} ({c.footprint} m) doesn't fit on '{prop.at}' ({a.size} m)")
+
+        # props sharing a surface without offsets stand side by side across its width (the player spreads them)
+        sharing: dict[str, list] = {}
+        for prop in scene.props:
+            if prop.offset is None and prop.at in anchors:
+                sharing.setdefault(prop.at, []).append(props.get(prop.id))
+        for at, comps in sharing.items():
+            a = anchors[at]
+            widths = [c.footprint[0] for c in comps if c and c.footprint]
+            if len(comps) > 1 and a.size and sum(widths) > a.size[0]:
+                add(f"{sp}.props", "anchor_crowded", f"{len(comps)} props side by side on '{at}' need "
+                                                     f"{sum(widths):.2f} m, but it is {a.size[0]} m wide: use another spot")
 
         effects = {}
         for ei, eff in enumerate(scene.effects):
@@ -115,6 +144,23 @@ def validate(script: Script, manifest: Manifest, kit: dict[str, KitComponent]) -
             continues = continues or cue.do == "allow_continue"
         if not continues:
             add(sp, "no_continue", "the scene never allows continuing, so the recipient would be stuck")
+        plays: dict[tuple[str, str], int] = {}    # a prop plays one animation at a time: a second at the same moment
+        for cue in scene.timeline:                 # replaces the first, which then never shows
+            if cue.do == "play" and cue.target:
+                plays[(cue.at, cue.target)] = plays.get((cue.at, cue.target), 0) + 1
+        for (at, target), n in plays.items():
+            if n > 1:
+                add(sp, "two_animations_at_once", f"'{target}' is asked to play {n} animations at '{at}', but a prop "
+                                                  f"plays one at a time: keep one, or start the other later")
+        for pi, prop in enumerate(scene.props):   # a covered photo must be uncovered, or it is never seen
+            c = props.get(prop.id)
+            spec = c.params.get("properties", {}).get("hidden_until_reveal", {}) if c else {}
+            uncover = spec.get("revealed_by", ["reveal"])
+            if prop.params.get("hidden_until_reveal") and not any(
+                    q.do == "play" and q.target == prop.id and q.animation in uncover for q in scene.timeline):
+                add(f"{sp}.props[{pi}:{prop.id}]", "never_revealed", f"'{prop.id}' stays hidden until it plays "
+                                                                       f"{' or '.join(uncover)}: add that play cue, "
+                                                                       f"or don't hide it")
         if scene.next:
             component(scene.next.use, "transition", f"{sp}.next", scene.next.params)
 
@@ -129,10 +175,15 @@ def validate(script: Script, manifest: Manifest, kit: dict[str, KitComponent]) -
             add(f"manifest.{eid}", "text_too_long", f"{len(e.value)} characters, limit {e.max_chars}")
         if e.max_lines and e.value.count("\n") + 1 > e.max_lines:
             add(f"manifest.{eid}", "too_many_lines", f"more than {e.max_lines} lines")
-        if not re.match(r"^(answer:\d+|concept|drafted)$", e.source):
-            add(f"manifest.{eid}", "bad_source", "source must be answer:<n>, concept or drafted")
+        if not re.match(r"^(answer:\d+|concept|drafted|caption)$", e.source):
+            add(f"manifest.{eid}", "bad_source", "source must be answer:<n>, concept, drafted or caption")
         if eid not in used_texts:
             add(f"manifest.{eid}", "unused_text", "this text isn't shown anywhere in the script")
+    for pid, photo in manifest.photos.items():
+        if pid not in used_photos:     # personal media ships only if the gift shows it
+            add(f"manifest.photos.{pid}", "unused_photo", "this photo isn't shown anywhere in the script")
+        if photo.caption and photo.caption not in manifest.editables:
+            add(f"manifest.photos.{pid}", "unknown_text", f"caption text '{photo.caption}' isn't in the manifest")
     return issues
 
 

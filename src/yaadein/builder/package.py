@@ -7,14 +7,18 @@ hand-built gift has (M0), plus what the sender's preview needs.
         player/                     the player build the gift was verified with (the preview plays it, the
                                     publisher ships it)
         components/                 the gift's own components (gift:<kind>/<name>@draftN), if the Author made any
+        media/                      the sender's photos the gift shows (p1.jpg ...), web copies (builder/photos.py)
 
 The publisher publishes exactly this: the scene, the texts and the player that passed verification.
 """
 
 import asyncio
 import json
+import tempfile
+from pathlib import Path
 
 from yaadein.builder import inspector, verify
+from yaadein.builder import photos as photo_files
 from yaadein.builder.orchestrator import BuildFailed, StepContext
 from yaadein.builder.player_build import components_dir
 from yaadein.builder.script import assemble
@@ -57,6 +61,10 @@ async def step(ctx: StepContext) -> None:
     await asyncio.to_thread(_store, pre, script.model_dump_json(by_alias=True, exclude_none=True),
                             manifest.model_dump_json(), json.dumps(report.model_dump(mode="json")))
     await asyncio.to_thread(_store_player, pre, await verify.player(ctx.build_id))
+    if texts.photo_uploads:                     # the sender's photos the gift shows, as web copies (media/p1.jpg)
+        with tempfile.TemporaryDirectory(prefix="yaadein-media-") as tmp:
+            await photo_files.write_media(ctx.state.gift_id, texts.photo_uploads, Path(tmp))
+            await asyncio.to_thread(storage.put_tree, f"{pre}/media", Path(tmp) / "media")
     own = components_dir(ctx.build_id)
     if own.is_dir():                            # the gift's own components travel with it (the publisher checks them)
         await asyncio.to_thread(storage.put_tree, f"{pre}/components", own)

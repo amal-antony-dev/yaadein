@@ -183,3 +183,66 @@ def test_a_camera_move_without_a_duration_gets_the_default():
     s = S.to_scene(S.SceneOut.model_validate(out), "scene1", "", True)
     assert next(c for c in s.timeline if c.do == "camera").seconds == S.CAMERA_SECONDS
     assert "missing_field" not in rules(out)
+
+
+# ---- photos (M5) ---------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+async def with_photo(matched, database, monkeypatch, tmp_path):
+    """Scene 1's object shows the sender's photo P1 (a fictional landscape drawn in code), matched to the polaroid."""
+    from yaadein.builder.verifier.component_test import sample_photo
+    from yaadein.core import storage
+    from yaadein.core.config import settings
+    monkeypatch.setattr(settings(), "storage_dir", tmp_path / "storage")
+    storage.put("uploads/x/p.jpg", sample_photo((1600, 1200)))
+    row = await database.fetchrow(Q.insert_upload, matched.state.gift_id, "photo", "uploads/x/p.jpg", None,
+                                  "image/jpeg", 1600, 1200, None)
+    await database.execute("UPDATE uploads SET caption = 'The pier at sunset' WHERE id = $1", row["id"])
+    s0 = matched.state.scenes[0]
+    s0.design["objects"][0]["photo"] = "P1"
+    s0.matches[1] = {"element": "object_0", "verdict": "fits", "component": "kit:prop/polaroid@1",
+                     "params": {"photo": "p1", "tilt": "left"}}
+    return matched
+
+
+async def test_photos_are_pinned_by_code_and_join_the_manifest_with_their_captions(with_photo, monkeypatch, tmp_path):
+    n = len(with_photo.state.scenes)
+    answers = [scene_answer(i, i == n - 1) for i in range(n)]
+    answers[0]["props"][0].update(use="kit:prop/polaroid@1", params=[{"name": "photo", "value": "p2"}])
+    for c in answers[0]["timeline"]:
+        if c["do"] == "play":
+            c["animation"] = "lift"
+    monkeypatch.setattr(llm_client, "complete_json", FakeModel(answers))
+    await S.step(with_photo)
+    prop = with_photo.state.scenes[0].script["props"][0]
+    assert prop["params"]["photo"] == "p1"                       # the model wrote p2; code put the matched photo back
+    m = with_photo.state.texts.manifest
+    assert m["photos"] == {"p1": {"file": "media/p1.jpg", "width": 1280, "height": 960, "caption": "photos.p1"}}
+    assert m["editables"]["photos.p1"]["value"] == "The pier at sunset"
+    assert m["editables"]["photos.p1"]["source"] == "caption"
+    upload = with_photo.state.texts.photo_uploads["p1"]
+
+    from yaadein.builder import photos as PH
+    await PH.write_media(with_photo.state.gift_id, {"p1": upload}, tmp_path / "gift")
+    from PIL import Image
+    img = Image.open(tmp_path / "gift" / "media" / "p1.jpg")
+    assert img.size == (1280, 960) and not img.getexif()         # a web copy, no metadata
+
+
+def test_a_scene_may_only_show_the_photos_its_design_gives_it():
+    design = DESIGN_SCENE.model_copy(deep=True)
+    design.objects[0].photo = "P1"
+    needs = {**NEEDS, "snack": ("kit:prop/polaroid@1", {"photo": "p1"})}
+    out = director_answer()
+    snack = next(p for p in out["props"] if p["id"] == "snack")
+    snack.update(use="kit:prop/polaroid@1", params=[{"name": "photo", "value": "p1"}])
+    for c in out["timeline"]:
+        if c["do"] == "play" and c.get("target") == "snack":
+            c["animation"] = "lift"
+    scene = S.pin_photos(S.to_scene(S.SceneOut.model_validate(out), "scene1", "", True), needs)
+    assert [i.rule for i in S.scene_issues(scene, design, needs, LINES, THEME, False)] == []
+    # an extra print the design never asked for, with a photo of its own: caught
+    out["props"].append({"id": "extra", "use": "kit:prop/polaroid@1", "at": "seat_left.table",
+                         "params": [{"name": "photo", "value": "p4"}]})
+    scene = S.pin_photos(S.to_scene(S.SceneOut.model_validate(out), "scene1", "", True), needs)
+    assert "unknown_photo" in [i.rule for i in S.scene_issues(scene, design, needs, LINES, THEME, False)]

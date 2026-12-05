@@ -1,0 +1,48 @@
+{
+  "id": "kit:prop/floating_photo",
+  "version": 1,
+  "kind": "prop",
+  "description": "One of the sender's photos as a glowing card resting on a surface; it can rise into the air, turn to face the viewer and grow, surrounded by a soft halo of light, then float gently. A signature reveal for a photo.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "photo": {
+        "type": "string",
+        "description": "the photo it shows (set by code)"
+      },
+      "glow": {
+        "enum": [
+          "warm",
+          "cool",
+          "accent"
+        ],
+        "default": "warm"
+      },
+      "hidden_until_reveal": {
+        "type": "boolean",
+        "default": false,
+        "description": "the card shows only light until it rises or plays reveal",
+        "revealed_by": [
+          "reveal",
+          "rise"
+        ]
+      }
+    },
+    "required": [
+      "photo"
+    ],
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.2,
+    0.16
+  ],
+  "animations": [
+    "rise",
+    "reveal"
+  ],
+  "styles": [],
+  "shows": [],
+  "status": "stable"
+}

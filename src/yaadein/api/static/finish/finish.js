@@ -108,6 +108,7 @@ function listen() {
 function label(id) {
   if (id === "letter") return "The letter";
   if (id === "signoff") return "How you sign it";
+  if (id.startsWith("photos.")) return "A photo's caption";
   const m = id.match(/line(\d+)$/);
   return m ? `Line ${m[1]}` : "A line";
 }

@@ -181,7 +181,8 @@ async def content(code: str, authorization: str | None = Header(default=None)):
     media = {p.name: P.media_url(code, p.name) for p in sorted(media_dir.iterdir())} if media_dir.is_dir() else {}
     m = _manifest(code)
     return JSONResponse({"scene": json.loads(storage.get(f"{pre}/scene.json")),
-                         "manifest": {"editables": {k: e.model_dump(exclude={"source"}) for k, e in m.editables.items()}},
+                         "manifest": {"editables": {k: e.model_dump(exclude={"source"}) for k, e in m.editables.items()},
+                                      "photos": {k: p.model_dump() for k, p in m.photos.items()}},
                          "media": media}, headers=PRIVATE)
 
 

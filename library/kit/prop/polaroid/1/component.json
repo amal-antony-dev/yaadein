@@ -1,0 +1,51 @@
+{
+  "id": "kit:prop/polaroid",
+  "version": 1,
+  "kind": "prop",
+  "description": "An instant-camera print of one of the sender's photos, with its caption handwritten on the white border, leaning back slightly on a surface. It can develop from milky white into the photo, and lift up towards the viewer.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "photo": {
+        "type": "string",
+        "description": "the photo it shows (set by code)"
+      },
+      "show_caption": {
+        "type": "boolean",
+        "default": true
+      },
+      "tilt": {
+        "enum": [
+          "left",
+          "right",
+          "none"
+        ],
+        "default": "left"
+      },
+      "hidden_until_reveal": {
+        "type": "boolean",
+        "default": false,
+        "description": "the print stays blank until it develops (the reveal animation)",
+        "revealed_by": [
+          "reveal"
+        ]
+      }
+    },
+    "required": [
+      "photo"
+    ],
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.16,
+    0.12
+  ],
+  "animations": [
+    "reveal",
+    "lift"
+  ],
+  "styles": [],
+  "shows": [],
+  "status": "stable"
+}

@@ -2,22 +2,32 @@
 //  - a published gift (/g/<code>/): the server injects window.__YAADEIN_GIFT__ (public info only); the Gate shows the
 //    lock, and the scene and its texts download only after the server accepts the answer (DESIGN.md §5);
 //  - local development and tests: /gift/scene.json and /gift/manifest.json from library/gifts/<GIFT>/, no lock.
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Fallback2D } from "./runtime/Fallback2D";
-import { Gate, type GiftConfig } from "./runtime/Gate";
+import { Gate, type Content, type GiftConfig } from "./runtime/Gate";
+import { localMedia } from "./runtime/photos";
 import { Player } from "./runtime/Player";
 import { detectQuality, webglAvailable } from "./runtime/quality";
 import type { Manifest, Script } from "./runtime/types";
 import "./styles.css";
 
-(window as any).__yaadein = { events: [] as string[], scene: null as string | null, ready: false, locked: false };
+(window as any).__yaadein = { events: [] as string[], scene: null as string | null, ready: false, locked: false,
+                             photos: { loaded: [] as string[], failed: [] as string[] } };
 const params = new URLSearchParams(location.search);
 
-function Gift({ script, manifest }: { script: Script; manifest: Manifest }) {
+function Gift({ script, manifest, media }: { script: Script; manifest: Manifest; media?: Record<string, string> }) {
   (window as any).__yaadein.ready = true;
   return webglAvailable() && !params.has("2d")
-    ? <Player script={script} manifest={manifest} quality={detectQuality()} debug={params.has("debug")} />
-    : <Fallback2D script={script} manifest={manifest} />;
+    ? <Player script={script} manifest={manifest} quality={detectQuality()} debug={params.has("debug")} media={media} />
+    : <Fallback2D script={script} manifest={manifest} media={media} />;
+}
+
+/** A published gift: its photos are fetched once the lock opens (their signed links expire in minutes). */
+function Published({ c }: { c: Content }) {
+  const [media, setMedia] = useState<Record<string, string> | null>(null);
+  useEffect(() => { localMedia(c.media ?? {}).then(setMedia, () => setMedia({})); }, [c]);
+  return media ? <Gift script={c.scene} manifest={c.manifest} media={media} /> : null;
 }
 
 const failed = <div className="error">This gift couldn't be opened right now. Please try again in a moment.</div>;
@@ -26,7 +36,7 @@ async function main() {
   const root = createRoot(document.getElementById("root")!);
   const published = (window as any).__YAADEIN_GIFT__ as GiftConfig | undefined;
   if (published) {
-    root.render(<Gate cfg={published}>{(c) => <Gift script={c.scene} manifest={c.manifest} />}</Gate>);
+    root.render(<Gate cfg={published}>{(c) => <Published c={c} />}</Gate>);
     return;
   }
   try {

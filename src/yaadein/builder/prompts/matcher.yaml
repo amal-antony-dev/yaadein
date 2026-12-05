@@ -28,6 +28,10 @@ match_system: |
   kind of thing (another star of the same constellation, the same pair of silhouettes), use that brief's exact
   name, so it is built once and reused.
 
+  An object marked [shows one of the sender's photos] must FIT one of the photo components (the props with a
+  "photo" parameter): choose the one that matches how the design shows it (a frame, a print, a card that rises)
+  and its other parameters; leave "photo" itself out, code sets it. Photo components are for those objects only.
+
   The camera is an element too ("camera"): match it to a camera component.
   Reply with JSON only, matching the schema: {"verdicts": [...]} with one verdict per element.
 

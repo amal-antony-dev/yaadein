@@ -152,11 +152,32 @@ class Editable(Strict):
     kind: Literal["short-text", "long-text"] = "short-text"
     max_chars: int = Field(gt=0, le=2000)
     max_lines: int | None = Field(default=None, gt=0)
-    source: str                               # answer:<seq> | concept | drafted
+    source: str                               # answer:<seq> | concept | drafted | caption
+
+
+PHOTO_ID = re.compile(r"^p[0-9]{1,2}$")       # p1, p2 ... (the brief's P1, P2 in lower case)
+PHOTO_FILE = re.compile(r"^media/p[0-9]{1,2}\.jpg$")
+
+
+class Photo(Strict):
+    """One of the sender's photos in the gift: the file (in the gift's media/ folder), its size, and the editable
+    holding its caption (if the sender wrote one). Photo components get the id as their "photo" parameter."""
+    file: str
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    caption: str | None = None                # editable id, e.g. "photos.p1"
+
+    @field_validator("file")
+    @classmethod
+    def _file(cls, v):
+        if not PHOTO_FILE.match(v):
+            raise ValueError("photo files are media/p<n>.jpg")
+        return v
 
 
 class Manifest(Strict):
     editables: dict[str, Editable]
+    photos: dict[str, Photo] = Field(default_factory=dict)
 
     @field_validator("editables")
     @classmethod
@@ -165,6 +186,19 @@ class Manifest(Strict):
         if bad:
             raise ValueError(f"editable ids look like scene.line1: {bad}")
         return v
+
+    @field_validator("photos")
+    @classmethod
+    def _photo_ids(cls, v):
+        bad = [k for k in v if not PHOTO_ID.match(k)]
+        if bad:
+            raise ValueError(f"photo ids look like p1: {bad}")
+        return v
+
+
+def photo_params(c: "KitComponent") -> list[str]:
+    """The parameters of a component that take one of the gift's photos: "photo", "photo_2" ..."""
+    return [n for n in c.params.get("properties", {}) if n == "photo" or n.startswith("photo_")]
 
 
 # ---------- kit component metadata (library/kit/<kind>/<name>/<version>/component.json) ----------

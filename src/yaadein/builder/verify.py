@@ -15,6 +15,7 @@ import logging
 import tempfile
 from pathlib import Path
 
+from yaadein.builder import photos as photo_files
 from yaadein.builder import editor, inspector, player_build
 from yaadein.builder import script as S
 from yaadein.builder.player_build import components_dir
@@ -58,6 +59,7 @@ async def play_build(ctx: StepContext, target: str, editables: dict, out: Path) 
     gift.mkdir(parents=True)
     (gift / "scene.json").write_text(script.model_dump_json(by_alias=True, exclude_none=True))
     (gift / "manifest.json").write_text(manifest.model_dump_json())
+    await photo_files.write_media(ctx.state.gift_id, ctx.state.texts.photo_uploads if ctx.state.texts else {}, gift)
     return await playthrough.play(gift, await player(ctx.build_id), out / "screens", viewports(target))
 
 

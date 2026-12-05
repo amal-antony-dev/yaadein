@@ -41,14 +41,44 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
   }, [anchors, env, ready]);
   useEffect(() => (ready ? onReady() : undefined), [ready]);   // onReady starts the timeline; its cleanup stops timers
 
+  // where each prop stands: its anchor plus its offset. Props sharing a surface without offsets of their own are
+  // spread side by side (otherwise they'd stand in one spot, the last hiding the first): across the line of sight
+  // from where the scene's camera starts, so they stand next to each other as the recipient sees them, not in a row
+  // one behind the other
+  const offsets = useMemo(() => {
+    const out = new Map<string, THREE.Vector3>(), groups = new Map<string, string[]>();
+    for (const p of scene.props ?? []) {
+      if (p.offset) out.set(p.id, new THREE.Vector3(...p.offset));
+      else groups.set(p.at, [...(groups.get(p.at) ?? []), p.id]);
+    }
+    const cam = scene.timeline.find((c) => c.do === "camera");
+    const eye = cam?.from ? anchors.get(cam.from) : undefined;
+    for (const [at, ids] of groups) {
+      const n = ids.length, spot = anchors.get(at);
+      if (n < 2 || !spot) { ids.forEach((id) => out.set(id, new THREE.Vector3())); continue; }
+      const size = env.anchors[at]?.size ?? [0.4, 0.4];
+      const look = eye ? spot.clone().sub(eye).setY(0) : new THREE.Vector3(0, 0, -1);
+      if (look.lengthSq() < 1e-6) look.set(0, 0, -1);
+      const side = new THREE.Vector3(-look.z, 0, look.x).normalize();
+      // the room across that line within the surface's box (its width along x, its depth along z)
+      const room = 1 / Math.max(Math.abs(side.x) / size[0], Math.abs(side.z) / size[1]);
+      ids.forEach((id, i) => out.set(id, side.clone().multiplyScalar((i - (n - 1) / 2) * (room / n))));
+    }
+    return out;
+  }, [scene, env, anchors, ready]);
+  const placeOf = (id: string) => {
+    const p = scene.props?.find((x) => x.id === id);
+    const at = p && anchors.get(p.at);
+    return at ? at.clone().add(offsets.get(id) ?? new THREE.Vector3()) : undefined;
+  };
+
   // where an effect cue's target is: an anchor, or a prop (a little above its anchor)
   const targetOf = (name?: string) => {
     if (!name) return new THREE.Vector3(0, 1, -1);
     const a = anchors.get(name);
     if (a) return a.clone();
-    const p = scene.props?.find((x) => x.id === name);
-    const at = p && anchors.get(p.at);
-    return at ? at.clone().add(new THREE.Vector3(...(p!.offset ?? [0, 0, 0]))).add(new THREE.Vector3(0, 0.25, 0)) : new THREE.Vector3(0, 1, -1);
+    const at = placeOf(name);
+    return at ? at.add(new THREE.Vector3(0, 0.25, 0)) : new THREE.Vector3(0, 1, -1);
   };
 
   // test hook: where a prop is on screen right now, so automated play-throughs click it like a person would
@@ -57,9 +87,9 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
     if (!hook || !ready) return;
     hook.propScreen = (id: string) => {
       const p = scene.props?.find((x) => x.id === id);
-      const at = p && anchors.get(p.at);
+      const at = p && placeOf(p.id);
       if (!at) return null;
-      const v = at.clone().add(new THREE.Vector3(...(p!.offset ?? [0, 0, 0]))).add(new THREE.Vector3(0, 0.06, 0)).project(camera);
+      const v = at.add(new THREE.Vector3(0, 0.06, 0)).project(camera);
       return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
     };
     // how a prop is framed right now (the builder's verifier): of 9 points on its bounding box (centre and corners
@@ -124,7 +154,7 @@ export function SceneView({ scene, store, bus, look, style, quality, manifest, d
       </Suspense>
       {debug && ready && <AnchorLabels anchors={anchors} />}
       {ready && (scene.props ?? []).map((p) => {
-        const at = anchors.get(p.at)!.clone().add(new THREE.Vector3(...(p.offset ?? [0, 0, 0])));
+        const at = placeOf(p.id)!;
         return (
           <group key={p.id} name={`prop:${p.id}`} position={at}>
             <Interactive id={p.id} bus={bus} hint={state.hints[p.id]}>

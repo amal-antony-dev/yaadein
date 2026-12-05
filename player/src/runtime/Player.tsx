@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { registry } from "../kit/registry.generated";
 import { Credits } from "./Credits";
 import { StyleContext } from "./materials";
+import { PhotoContext } from "./photos";
 import { maxDpr, type Quality } from "./quality";
 import { EventBus, SceneStore, useSceneState } from "./sceneState";
 import { SceneView } from "./SceneView";
@@ -16,7 +17,11 @@ import { kitName } from "./types";
 
 type Phase = { kind: "scene"; index: number } | { kind: "transition"; index: number; style: string; color?: string } | { kind: "ending" };
 
-export function Player({ script, manifest, quality, debug }: { script: Script; manifest: Manifest; quality: Quality; debug: boolean }) {
+export function Player({ script, manifest, quality, debug, media }: { script: Script; manifest: Manifest; quality: Quality; debug: boolean;
+                                                                media?: Record<string, string> }) {
+  // photo files: from the gift folder (local, tests, preview) or the published gift's fetched media
+  const photos = useMemo(() => ({ manifest, url: (file: string) => media?.[file.replace(/^media\//, "")] ?? `gift/${file}` }),
+                         [manifest, media]);
   const startAt = Math.max(0, script.scenes.findIndex((s) => s.id === new URLSearchParams(location.search).get("scene")));
   const [phase, setPhase] = useState<Phase>({ kind: "scene", index: startAt });
   const [dpr, setDpr] = useState(maxDpr[quality]);
@@ -68,8 +73,10 @@ export function Player({ script, manifest, quality, debug }: { script: Script; m
         <directionalLight color={look.sun.color} intensity={look.sun.intensity} position={look.sun.position} />
         <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
         <StyleContext.Provider value={{ style: script.theme.style, look }}>
-          <SceneView key={scene.id} scene={scene} store={store} bus={bus} look={look} style={script.theme.style}
-                     quality={quality} manifest={manifest} debug={debug} onReady={onReady} />
+          <PhotoContext.Provider value={photos}>
+            <SceneView key={scene.id} scene={scene} store={store} bus={bus} look={look} style={script.theme.style}
+                       quality={quality} manifest={manifest} debug={debug} onReady={onReady} />
+          </PhotoContext.Provider>
         </StyleContext.Provider>
       </Canvas>
 

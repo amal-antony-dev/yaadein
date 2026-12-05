@@ -4,6 +4,7 @@ out the screen washes out; a kit prop passes the prop test. Needs the player's n
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
@@ -115,3 +116,28 @@ def test_hand_built_kit_props_pass(tmp_path, dist, ref, anim, footprint):
 def test_a_prop_that_never_moves_is_named(tmp_path, dist):
     r = _run(tmp_path, dist, "kit:prop/snack_packet@1", "prop", "item", ["no_such_animation"], [0.15, 0.1])
     assert [f.rule for f in r.findings] == ["no_visible_change"]
+
+
+SHOTS = Path(__file__).parents[2] / "var" / "screens" / "photos"
+
+
+@pytest.mark.parametrize("ref, anim, footprint, params", [
+    ("kit:prop/photo_frame@1", "glow", [0.22, 0.14], {}),
+    ("kit:prop/photo_frame@1", "reveal", [0.22, 0.14], {"hidden_until_reveal": True}),
+    ("kit:prop/polaroid@1", "lift", [0.16, 0.12], {}),
+    ("kit:prop/polaroid@1", "reveal", [0.16, 0.12], {"hidden_until_reveal": True}),
+    ("kit:prop/floating_photo@1", "rise", [0.2, 0.16], {})])
+def test_photo_props_show_the_sample_photo_and_move(tmp_path, dist, ref, anim, footprint, params):
+    """The photo components with a made-up photo: drawn, framed, and their animation visibly changes the picture.
+    The shots are kept in var/screens/photos/ for a person to look at."""
+    script, manifest = CT.test_gift(ref, "prop", "item", params, [anim], footprint, "low_poly")
+    assert script["scenes"][0]["props"][0]["params"]["photo"] == "p1" and "p1" in manifest["photos"]
+    gift = CT.write_gift(tmp_path / "gift", script, manifest)
+    assert (gift / "media" / "p1.jpg").is_file()
+    r = asyncio.run(CT.render(gift, dist, tmp_path / "shots", "prop", "item", True))
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    tag = f"{ref.split('/')[1].split('@')[0]}-{anim}"
+    for shot, name in ((r.before, "before"), (r.after, "after")):
+        if shot and shot.exists():
+            (SHOTS / f"{tag}-{name}.png").write_bytes(shot.read_bytes())
+    assert r.findings == [], r.findings

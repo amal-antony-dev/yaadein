@@ -33,6 +33,9 @@ body { -webkit-font-smoothing: antialiased; }
   animation: appear 1.2s ease both; overflow: auto; }
 
 .fallback { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 32px; gap: 8px; }
+.fallback-photo { margin: 0 auto; max-width: min(80vw, 360px); }
+.fallback-photo img { width: 100%; border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.fallback-photo figcaption { margin-top: 6px; font-style: italic; opacity: .85; }
 .error { font: 16px system-ui, sans-serif; padding: 32px; text-align: center; }
 .debug { position: fixed; top: 8px; left: 8px; font: 12px ui-monospace, monospace; background: rgba(0,0,0,.6); color: #fff;
   padding: 4px 8px; border-radius: 4px; }

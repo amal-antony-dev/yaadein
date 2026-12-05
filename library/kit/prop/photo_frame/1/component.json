@@ -1,0 +1,47 @@
+{
+  "id": "kit:prop/photo_frame",
+  "version": 1,
+  "kind": "prop",
+  "description": "A standing picture frame showing one of the sender's photos, propped up on a table or shelf. It can start covered and reveal the photo, and its frame can glow softly.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "photo": {
+        "type": "string",
+        "description": "the photo it shows (set by code)"
+      },
+      "frame": {
+        "enum": [
+          "wood",
+          "gold",
+          "white"
+        ],
+        "default": "wood"
+      },
+      "hidden_until_reveal": {
+        "type": "boolean",
+        "default": false,
+        "description": "the photo stays covered until the reveal animation plays",
+        "revealed_by": [
+          "reveal"
+        ]
+      }
+    },
+    "required": [
+      "photo"
+    ],
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": [
+    0.22,
+    0.14
+  ],
+  "animations": [
+    "reveal",
+    "glow"
+  ],
+  "styles": [],
+  "shows": [],
+  "status": "stable"
+}

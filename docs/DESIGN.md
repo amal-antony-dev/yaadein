@@ -187,7 +187,7 @@ locked 2026-11-25; the state flow, checkpointing and failure handling were agree
 described as built in §4.3.2. Matching still shows the whole kit (Qdrant comes with M4).*
 
 **Inputs** (the job carries only `gift_id` and `concept_id`): the accepted concept, the target and vibe, the brief
-(answers word for word, facts, what to leave out), photos and captions (later; the first version is photo-free),
+(answers word for word, facts, what to leave out), photos and captions (§4.3.3),
 the refinement history, and on our side the player and its contract, the manifest schema and the kit.
 
 **The rule: design first, reuse only where it fits exactly.** The kit never shapes the idea; it only realises it
@@ -361,6 +361,30 @@ across phone and laptop, grouped by objective (what breaks the gift, framing, te
 its player build, packaged with it and published with it; promoting them into the shared kit is the curator's job
 (M4).
 
+#### 4.3.3 Photos in gifts (built, M5 slice 1: 2026-12-05)
+The sender's photos appear in the gift; personal media is only ever drawn by reviewed kit code, never by code a
+model wrote.
+- **Kit:** three hand-built photo props, each taking a `photo` parameter: `photo_frame` (standing frame; can start
+  covered and be revealed; a glow), `polaroid` (an instant print with the caption handwritten on it; develops from
+  white; lifts towards the viewer), `floating_photo` (a glowing card that rises, grows and turns to the viewer: a
+  signature reveal). They turn to face the camera (anchors have no direction). The runtime gives components
+  `usePhoto` / `usePrint`; the player fetches a published gift's photos once after the lock (signed links expire).
+- **Design:** an object may carry `"photo": "P1"`. Code checks: only the sender's photos, only on objects, once per
+  scene, and every photo the concept's scene promised appears there. Without photos the prompt says so.
+- **Match:** an object with a photo must FIT a kit photo component (never "almost"/"no": the Author doesn't make
+  photo components, and the visual fit check skips them); code sets the parameter (`set_photos`), and the script
+  step pins it again (`pin_photos`), so a model can't drop or swap a photo.
+- **Manifest:** `photos: {p1: {file: media/p1.jpg, width, height, caption}}`; a caption becomes an editable
+  (`photos.p1`, source `caption`) the sender can change like any text. Only photos the scenes show ship
+  (`unused_photo`); files are web copies (1280 px long side, no metadata), in the package's `media/`.
+- **Checks:** the validator (`unknown_photo`, `unused_photo`, `never_revealed` for a photo hidden until a reveal
+  that never comes, `two_animations_at_once`, `anchor_crowded`); the play-through, after each interaction, that
+  every photo is clearly seen (`photo_not_seen`) and loaded (`photo_not_loaded`), both blocking.
+- **Found while building it** (and fixed in the player, for every gift): props sharing a surface stood in one spot;
+  they are now spread side by side across the camera's line of sight. A prop asked to play two animations at once
+  showed only the last (now a validator rule).
+- Not yet: photo-aware interview suggestions and HEIC (slice 2); no real photo has gone through a real model.
+
 ### 4.4 Verifier (built: the play-through, M3a; the inspector, M3b)
 | Check | How |
 |---|---|
@@ -492,11 +516,11 @@ golden gifts.
 |---|---|---|
 | **Intake** | state machine, topic sets, photos + captions, concurrency safety, tests | **built** (voice, photo vision, HEIC planned) |
 | **Concepts** | target, vibe, plan strategy, feasibility checks, judge, refinement, accept → build job | **built** (own-idea input, cross-gift variety planned) |
-| **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | next |
+| **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | **built**; the final evals wait for the end of the build |
 | **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | **built**, except the phone probe run (laptop: 57–60 fps everywhere; `docs/research/probes.md`) |
-| **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | **built** (M3a; M3b's first version: Author for props and effects). Results: `docs/reports/2026-12-02-builder.md` |
-| **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | **built** except pruning and the visual fit check (§4.3.1). No components approved yet: 17 proposals await review |
-| **M5** | Variety measures, styles, polish; photos in gifts; languages (when models allow) | later |
+| **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | **built** (M3a; M3b: the Author for props, effects and environments). Results: `docs/reports/2026-12-02-builder.md` |
+| **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | **built** (§4.3.1); retrieval learning and the visual fit check behind switches. 10 Author-made components approved into the kit |
+| **M5** | (1) photos in gifts, (2) photo-aware interview + HEIC, (3) styles, (4) variety and polish; languages when models allow | **in progress**: slice 1 built (§4.3.3) |
 | **M6** | Private beta (paid models): real senders, operator review of every gift | later |
 
 **Later: fine-tuning the Author (agreed 2026-11-29).** The Author's step decides the final quality most. In order:

@@ -62,6 +62,28 @@ async def test_the_package_step_stores_a_publish_ready_folder(scripted, fake_pla
     assert await database.fetchval("SELECT count(*) FROM kit_uses WHERE build_id = $1", scripted.build_id) == len(used)
 
 
+async def test_the_package_carries_the_photos_the_gift_shows_as_web_copies(scripted, fake_player, database):  # noqa: F811
+    """M5: a photo the scenes show goes into the package's media/ (resized, no metadata); the sender's preview serves
+    it behind their cookie; the publisher accepts the folder."""
+    from PIL import Image
+    from yaadein.builder.verifier.component_test import sample_photo
+    storage.put("uploads/x/big.jpg", sample_photo((2048, 1536)))
+    row = await database.fetchrow(Q.insert_upload, scripted.state.gift_id, "photo", "uploads/x/big.jpg", None,
+                                  "image/jpeg", 2048, 1536, None)
+    scripted.state.scenes[0].script["props"].append({"id": "print", "use": "kit:prop/polaroid@1",
+                                                     "at": "seat_left.table", "params": {"photo": "p1"}})
+    scripted.state.texts.manifest["editables"].update(L.editables(L.Letter.model_validate(GOOD)))
+    scripted.state.texts.manifest["photos"] = {"p1": {"file": "media/p1.jpg", "width": 1280, "height": 960}}
+    scripted.state.texts.photo_uploads = {"p1": str(row["id"])}
+    scripted.state.report = VerifyReport(ok=True)
+    await PK.step(scripted)
+    folder = storage.local_path(scripted.state.package)
+    pub.check_gift(folder)
+    img = Image.open(folder / "media" / "p1.jpg")
+    assert img.size == (1280, 960) and not img.getexif()
+    assert [f.name for f in (folder / "media").iterdir()] == ["p1.jpg"]          # only what the gift shows
+
+
 async def test_an_unverified_gift_isnt_packaged(scripted, fake_player):  # noqa: F811
     scripted.state.report = VerifyReport(ok=False)
     with pytest.raises(O.BuildFailed, match="verification"):
@@ -97,13 +119,17 @@ async def act(client, gift_id, action, key="key-0001"):
     return await client.post(f"/gifts/{gift_id}/actions", json={"idempotency_key": key, "action": action})
 
 
-async def test_the_sender_previews_the_built_gift(client, ready):
+async def test_the_sender_previews_the_built_gift(client, ready, database):
     page = await client.get(f"/gifts/{ready}/preview/")
     assert page.status_code == 200 and "noindex" in page.text and page.headers["cache-control"] == "private, no-store"
     scene = await client.get(f"/gifts/{ready}/preview/gift/scene.json")
     assert scene.json()["scenes"][0]["id"] == "train"
     assert (await client.get(f"/gifts/{ready}/preview/assets/app.js")).status_code == 200
     assert (await client.get(f"/gifts/{ready}/preview/../scene.json")).status_code == 404
+    pre = (await database.fetchrow(Q.latest_build, ready))["state"]["package"]
+    storage.put(f"{pre}/media/p1.jpg", b"\xff\xd8photo")
+    assert (await client.get(f"/gifts/{ready}/preview/gift/media/p1.jpg")).content == b"\xff\xd8photo"
+    assert (await client.get(f"/gifts/{ready}/preview/gift/media/..%2Fscene.json")).status_code == 404
     snap = (await client.get(f"/gifts/{ready}")).json()
     assert snap["build"] == {"status": "ready", "step": "preview", "preview": f"/gifts/{ready}/preview/"}
 

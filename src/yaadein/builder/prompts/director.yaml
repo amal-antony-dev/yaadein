@@ -20,8 +20,9 @@ design_system: |
   - Effects: particles (dust, petals, fireflies, rain, sparkles), a glow that grows, light changing.
   - Transitions between scenes: a fade (to a colour) or a wipe. The gift ends with a letter (written later).
   - Looks: low_poly, toon or pastel; one palette and lighting for the whole gift; background music by mood.
-  - This version has NO photos and NO recorded voice. Where the concept uses a photo, a voice note or anything
-    else not possible here, use that part's "alternative" from the concept and list it in used_alternatives.
+  $photos
+  - There is NO recorded voice. Where the concept uses a voice note or anything else not possible here, use that
+    part's "alternative" from the concept and list it in used_alternatives.
   - People: never realistic faces or bodies. Show the people through what they left behind, their things, or
     simple faceless silhouettes at most.
   - Make each place feel real: 2 to 6 objects per scene (the one the recipient touches, plus the things that make
@@ -57,6 +58,18 @@ design_user: |
   The gift will be opened on: $target. The sender's chosen vibe: $vibe.
 
   Design the gift now: theme, pacing (one line), the $scenes scenes, and what the closing letter should carry.
+
+photos_some: |-
+  - The sender's PHOTOS (P1, P2 ... in the brief, with their captions) can be shown on objects: a standing photo
+    frame, an instant-camera print with its caption written on it, or a glowing card that rises into the air (a
+    strong signature moment). Mark such an object with "photo": "P1"; describe the object (the frame, the print),
+    not what is in the photo. Every photo the concept's scene uses (uses_photos) must be on an object in that
+    scene; a photo can start hidden and be revealed by the recipient's touch. One photo per object, each photo at
+    most once per scene. Effects never carry photos.
+
+photos_none: |-
+  - This gift has NO photos: never set "photo" on anything. Where the concept uses a photo, use that part's
+    "alternative" and list it in used_alternatives.
 
 repair: |
   Your design breaks these rules (code checked it):

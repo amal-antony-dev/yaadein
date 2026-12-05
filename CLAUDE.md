@@ -19,10 +19,10 @@ The user hand-made an interactive 3D website for an important person's birthday,
 - **Hosting:** one platform deployment; each gift is published as files plus a DB record, not a deployment per gift. The **lock is checked on the server.**
 
 ## Next step
-The builder (M3a + first M3b) and M4 (kit as data, retrieval, curator, asset sourcer) are built: DESIGN.md §4.3.1–
-4.3.2, results and limits in `docs/reports/`. **Evals are paused** (see the report's §7 before resuming).
-Open with the user: the 17 curator proposals (approve/reject), then the next milestone (effects and environments
-by the Author, the Editor, the inspector, or M5). Discuss before building.
+M0–M4 and the sender app are built. **M5 is in progress** (agreed 2026-12-05), in four slices with a pause after
+each to show the user: (1) photos in gifts — **built**, DESIGN.md §4.3.3; (2) photo-aware interview (vision
+suggestions for captions and memories) + HEIC; (3) styles; (4) variety and polish. Then the final evals (paused
+until the end of the build; method in the report's §7). Part 5 (platform) only if the user plans a release.
 
 ## Working with this user
 - Discuss and get a yes before large builds. They like being asked first.

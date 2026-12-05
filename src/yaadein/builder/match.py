@@ -32,7 +32,7 @@ from yaadein.core import harness, kit, llm, models
 from yaadein.core.config import settings
 from yaadein.core.db import pool as db
 from yaadein.core.prompts import load_prompts
-from yaadein.core.schemas.scene import KitComponent
+from yaadein.core.schemas.scene import KitComponent, photo_params
 
 log = logging.getLogger(__name__)
 P = load_prompts(Path(__file__).parent / "prompts" / "matcher.yaml")
@@ -74,6 +74,17 @@ def find_kit_candidates(kind: str) -> list[KitComponent]:
     return [c for c in kit.catalogue().values() if c.kind == kind and c.status in ("stable", "candidate")]
 
 
+def photo_components() -> list[KitComponent]:
+    """The kit's props that show a photo: the only ones an object with a photo may use (the Author doesn't make
+    photo components: a photo is personal media, drawn only by reviewed kit code)."""
+    return [c for c in find_kit_candidates("prop") if photo_params(c)]
+
+
+def photo_of(scene: SceneDesign) -> dict[str, str]:
+    """element id -> the photo id it shows ("p1"), for this scene's objects with a photo."""
+    return {o.id: o.photo.lower() for o in scene.objects if o.photo}
+
+
 async def candidates(scene: SceneDesign, style: str, log: list[dict] | None = None) -> dict[str, list[KitComponent]]:
     """Per role, the kit components worth showing for this scene (M4): for each element, the top retrieved ones
     (retrieval.Index.search), merged. Cameras are few: all of them. No index (the kit table isn't synced): all."""
@@ -96,6 +107,8 @@ async def candidates(scene: SceneDesign, style: str, log: list[dict] | None = No
         out[role] += [c for c in found if c not in out[role]]
     for role in ("setting", "object", "effect"):
         out.setdefault(role, [])
+    if photo_of(scene):                  # an object with a photo: every photo component is a candidate
+        out["object"] += [c for c in photo_components() if c not in out["object"]]
     return out
 
 
@@ -120,7 +133,8 @@ def elements(scene: SceneDesign) -> list[tuple[str, str, str]]:
     """(element id, role, description) for everything in a designed scene that needs a component."""
     out = [(scene.setting.id, "setting", f"{scene.setting.what} ({scene.setting.time_of_day}"
             + (f"; {', '.join(scene.setting.details)}" if scene.setting.details else "") + ")")]
-    out += [(o.id, "object", o.what + (f" [does: {'; '.join(o.does)}]" if o.does else "")) for o in scene.objects]
+    out += [(o.id, "object", o.what + (f" [does: {'; '.join(o.does)}]" if o.does else "")
+             + (" [shows one of the sender's photos]" if o.photo else "")) for o in scene.objects]
     out += [(e.id, "effect", e.what + (f" [does: {'; '.join(e.does)}]" if e.does else "")) for e in scene.effects]
     out.append(("camera", "camera", scene.camera))
     return out
@@ -141,6 +155,7 @@ def match_issues(m: SceneMatch, scene: SceneDesign, names: list[str]) -> list[Is
         if eid not in wanted:
             add("verdicts", "unknown_element", f"'{eid}' is not an element of this scene: {sorted(wanted)}")
     setting_verdict = next((v.verdict for v in m.verdicts if v.element == scene.setting.id), None)
+    photos = photo_of(scene)
 
     for i, v in enumerate(m.verdicts):
         p, role = f"verdicts[{i}] ({v.element})", wanted.get(v.element)
@@ -153,10 +168,18 @@ def match_issues(m: SceneMatch, scene: SceneDesign, names: list[str]) -> list[Is
             elif c.kind != KIND[role]:
                 add(p, "wrong_kind", f"{v.component} is a {c.kind}; a {role} needs a {KIND[role]}")
             elif v.verdict == "fits":
+                given = {**v.params, **{n: photos[v.element] for n in photo_params(c)[:1]}} if v.element in photos \
+                    else v.params
                 try:
-                    jsonschema.validate(v.params, c.params)
+                    jsonschema.validate(given, c.params)
                 except jsonschema.ValidationError as e:
                     add(p, "bad_params", f"params for {c.ref}: {e.message}")
+        if v.element in photos and (v.verdict != "fits" or not photo_params(cat.get(v.component or "") or _NONE)):
+            add(p, "photo_component", f"'{v.element}' shows one of the sender's photos: it must FIT one of the photo "
+                                      f"components ({', '.join(c.ref for c in photo_components())}); leave its "
+                                      f"photo parameter out, code sets it")
+        elif v.element not in photos and v.verdict in ("fits", "almost") and photo_params(cat.get(v.component or "") or _NONE):
+            add(p, "photo_component", f"{v.component} shows a photo, but '{v.element}' has none: choose another")
         if v.verdict == "part_of_setting":
             if role not in ("object", "effect"):
                 add(p, "part_of_setting", "only objects and effects can be part of the setting")
@@ -196,6 +219,8 @@ def match_issues(m: SceneMatch, scene: SceneDesign, names: list[str]) -> list[Is
                                         f"really are separate objects, name them so")
     return issues
 
+
+_NONE = KitComponent(id="kit:prop/none", version=0, kind="prop", description="")
 
 GENERIC = {"low", "poly", "lowpoly", "small", "big", "large", "little", "warm", "soft", "glowing", "simple", "old",
            "wooden", "golden", "the", "a"}
@@ -371,6 +396,7 @@ async def step(ctx: StepContext) -> None:
         except StepFailed as e:
             raise BuildFailed(f"match: scene {i} still breaks rules after repairs ({e})") from None
         m = await visual_fit(ctx, scene, m, design.theme.style, names)
+        set_photos(m, scene)
         matches.append((i, m))
         verdicts = {v.element: v for v in m.verdicts}
         for entry in log:                # retrieval learning: what was shown, what the Matcher chose
@@ -385,6 +411,15 @@ async def step(ctx: StepContext) -> None:
         ctx.state.scenes[i].matches = [{**v.model_dump(), **({"build": uses[(i, v.element)]} if (i, v.element) in uses else {})}
                                        for v in m.verdicts]
     ctx.state.components = {name: ComponentState(brief=b) for name, b in briefs.items()}
+
+
+def set_photos(m: SceneMatch, scene: SceneDesign) -> None:
+    """Code, not the model, puts each object's photo into its component's parameters."""
+    photos, cat = photo_of(scene), kit.catalogue()
+    for v in m.verdicts:
+        c = cat.get(v.component or "")
+        if v.element in photos and v.verdict == "fits" and c is not None and photo_params(c):
+            v.params = {**v.params, photo_params(c)[0]: photos[v.element]}
 
 
 async def visual_fit(ctx: StepContext, scene: SceneDesign, m: SceneMatch, style: str, names: list[str]) -> SceneMatch:
@@ -403,7 +438,7 @@ async def visual_fit(ctx: StepContext, scene: SceneDesign, m: SceneMatch, style:
     cat = kit.catalogue()
     for v in m.verdicts:
         c = cat.get(v.component or "")
-        if v.verdict != "fits" or c is None or c.kind != "prop":
+        if v.verdict != "fits" or c is None or c.kind != "prop" or photo_params(c):   # photo props: kit-only
             continue
         with tempfile.TemporaryDirectory(prefix="yaadein-fit-") as tmp:
             script, manifest = CT.test_gift(c.ref, "prop", v.element, v.params, c.animations,

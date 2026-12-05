@@ -5,6 +5,8 @@ export { StyledMaterial, useStyle, type ColorRole } from "./materials";
 export { KitModel } from "./model";
 export { rng } from "./rng";
 export { softDot, wrapAroundView } from "./textures";
+export { useFaceCamera, usePhoto, usePrint, type PhotoInfo } from "./photos";
+export { HANDWRITTEN } from "./theme";
 export { particleScale } from "./quality";
 export type { Quality } from "./quality";
 export type { Look } from "./theme";

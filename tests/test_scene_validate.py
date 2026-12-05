@@ -78,3 +78,42 @@ def test_text_limits_and_unused_texts_are_caught():
 def test_malformed_scripts_are_rejected_at_parse_time(change):
     with pytest.raises(ValidationError):
         Script.model_validate(mutate(change))
+
+
+# ---- photos (M5) ---------------------------------------------------------------------------------------------------
+
+def test_a_gift_with_photos_is_valid_and_each_photo_rule_is_caught():
+    import photo_gift
+    script, manifest = photo_gift.script_and_manifest()
+    assert rules(script, manifest) == []                     # the caption counts as shown: its photo is shown
+
+    s, m = copy.deepcopy(script), copy.deepcopy(manifest)
+    s["scenes"][0]["props"][1]["params"]["photo"] = "p7"
+    assert "unknown_photo" in rules(s, m)
+
+    s = copy.deepcopy(script)
+    s["scenes"][2]["props"].pop()                            # p2 no longer shown: it must not ship
+    s["scenes"][2]["timeline"] = [c for c in s["scenes"][2]["timeline"] if c.get("target") != "memory"]
+    assert rules(s, manifest) == ["unused_photo"]
+
+    s = copy.deepcopy(script)
+    s["scenes"][2]["timeline"] = [c for c in s["scenes"][2]["timeline"] if c.get("target") != "memory"]
+    assert rules(s, manifest) == ["never_revealed"]          # hidden until a reveal that never comes
+
+    s = copy.deepcopy(script)
+    s["scenes"][2]["timeline"].insert(3, {"at": "tap:cups", "do": "play", "target": "memory", "animation": "reveal"})
+    assert rules(s, manifest) == ["two_animations_at_once"]  # the second would replace the first
+
+    m = copy.deepcopy(manifest)
+    m["photos"]["p1"]["caption"] = "photos.nope"
+    assert "unknown_text" in rules(script, m)
+
+
+def test_photo_files_and_ids_are_strict():
+    m = copy.deepcopy(MANIFEST)
+    m["photos"] = {"p1": {"file": "../secret.jpg", "width": 1, "height": 1}}
+    with pytest.raises(ValidationError):
+        Manifest.model_validate(m)
+    m["photos"] = {"kavya": {"file": "media/p1.jpg", "width": 1, "height": 1}}
+    with pytest.raises(ValidationError):
+        Manifest.model_validate(m)

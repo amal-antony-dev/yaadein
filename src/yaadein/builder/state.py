@@ -88,8 +88,9 @@ class SceneState(BaseModel):
 
 
 class TextsState(BaseModel):
-    manifest: dict | None = None
+    manifest: dict | None = None    # {"editables": ..., "photos": ...}
     issues: list[Issue] = []
+    photo_uploads: dict[str, str] = {}   # the gift's photo id ("p1") -> the sender's upload it is (builder/photos.py)
 
 
 class VerifyReport(BaseModel):

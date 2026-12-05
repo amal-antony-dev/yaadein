@@ -5,6 +5,7 @@ that asks another host for anything is caught. On each viewport (a 360 px phone,
 - waits for each scene's camera to settle, then measures how the prop to touch is framed (the player's propView
   hook: share of the prop on screen, share not hidden behind something, how tall it looks);
 - presses each prop's hint label as a person would (holding for a hold) and checks the scene reacts;
+- after each scene's interaction, every prop showing a sender's photo must be clearly seen, and every photo must load;
 - waits for Continue, checks every text the scene shows is on screen, with the manifest's words, inside the
   screen and within its line limit; screenshots the scene; continues;
 - reaches the ending and checks the letter and sign-off are there.
@@ -28,7 +29,8 @@ ORIGIN = f"http://{HOST}"
 VIEWPORTS = {"phone": {"width": 360, "height": 740}, "laptop": {"width": 1280, "height": 800}}
 LAUNCH_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 BLOCKING = {"no_start", "stuck", "camera_never_settles", "prop_missing", "no_hint", "hint_off_screen",
-            "dead_interaction", "text_missing", "text_wrong", "no_ending", "console_error", "outside_request"}
+            "dead_interaction", "text_missing", "text_wrong", "no_ending", "console_error", "outside_request",
+            "photo_not_seen", "photo_not_loaded"}
 MIN_ON_SCREEN = 6 / 9         # of the prop's 9 sample points
 MIN_SEEN = 5 / 9
 MIN_HEIGHT = 0.06
@@ -84,6 +86,26 @@ def framing_issues(scene_id: str, prop: str, view: dict | None, label: str) -> l
             f"when the camera settles, '{prop}' fills only {view['height']:.0%} of the screen's height: "
             f"end the camera closer to it")))
     return out
+
+
+def photo_props(scene: dict) -> list[str]:
+    """The props of a scene that show one of the sender's photos (a "photo" / "photo_<n>" parameter)."""
+    return [p["id"] for p in scene.get("props", [])
+            if any(k == "photo" or k.startswith("photo_") for k in (p.get("params") or {}))]
+
+
+def photo_issues(scene_id: str, prop: str, view: dict | None, label: str) -> list[Issue]:
+    """A sender's photo must be clearly seen once the scene's interaction has played: in view, not hidden, not tiny."""
+    path = f"{scene_id}:{label}:{prop}"
+    if view is None:
+        return [Issue(path=path, rule="photo_not_seen", message=f"the photo '{prop}' isn't drawn in the scene")]
+    n = view["points"]
+    if view["onScreen"] < MIN_ON_SCREEN * n or view["seen"] < MIN_SEEN * n or view["height"] < MIN_HEIGHT:
+        return [Issue(path=path, rule="photo_not_seen", message=(
+            f"after the interaction the sender's photo '{prop}' can't be seen clearly ({view['seen']} of {n} points "
+            f"visible, {view['height']:.0%} of the screen's height): place it where the camera ends, on its own "
+            f"spot or with an offset from what else stands there"))]
+    return []
 
 
 def text_issues(scene_id: str, text_id: str, box: dict | None, want: dict, label: str) -> list[Issue]:
@@ -187,6 +209,12 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
                 add(Issue(path=f"{sid}:{label}", rule="stuck", message=f"{sid} never lets the recipient continue"))
                 return
             await asyncio.sleep(1.2)   # let texts fade in
+            if photo_props(scene):
+                await asyncio.sleep(1.5)   # photo reactions (a rise, a lift) take ~2.5 s
+            for prop in photo_props(scene):
+                view = await page.evaluate("(id) => window.__yaadein.propView && window.__yaadein.propView(id)", prop)
+                report.framing[f"{label}/{sid}/{prop}"] = view
+                report.findings.extend(photo_issues(sid, prop, view, label))
             for cue in scene["timeline"]:
                 if cue["do"] == "show":
                     box = await page.evaluate(TEXT_BOX, cue["text"])
@@ -211,6 +239,12 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
         await page.screenshot(path=str(shot))
         report.screenshots.append(shot)
     finally:
+        try:
+            failed = await page.evaluate("window.__yaadein && window.__yaadein.photos ? window.__yaadein.photos.failed : []")
+        except Exception:   # noqa: BLE001 (the page is gone: other findings say why)
+            failed = []
+        for url in list(dict.fromkeys(failed))[:3]:
+            add(Issue(path=f"gift:{label}", rule="photo_not_loaded", message=f"a photo never loaded: {url}"))
         total = sum(sizes.values())
         report.loaded[label] = total
         if total > MAX_BYTES:

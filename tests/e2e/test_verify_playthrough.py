@@ -41,3 +41,17 @@ def test_a_camera_pointed_away_is_caught(dist, tmp_path):
     r = asyncio.run(play(gift, dist, tmp_path / "screens", ("laptop",)))
     rules = {f.rule for f in r.findings if f.path.split(":")[0] == "train"}
     assert "out_of_frame" in rules and rules & PT.BLOCKING, r.findings   # and its hint can't be reached
+
+
+def test_a_gift_with_photos_plays_clean_on_phone_and_laptop(dist, tmp_path):
+    """M5: the photos load from the gift's media/ folder, the photo props are framed and react, nothing else breaks,
+    and the gift stays within the load budget. Screenshots kept in var/screens/photos/gift/ to look at."""
+    import photo_gift
+    gift = photo_gift.write(tmp_path / "gift")
+    r = asyncio.run(play(gift, dist, tmp_path / "screens"))
+    keep = PLAYER.parent / "var" / "screens" / "photos" / "gift"
+    keep.mkdir(parents=True, exist_ok=True)
+    for shot in r.screenshots:
+        shutil.copy(shot, keep / shot.name)
+    assert r.findings == [], r.findings
+    assert 0 < r.loaded["phone"] < PT.MAX_BYTES, r.loaded

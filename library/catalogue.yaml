@@ -29,7 +29,7 @@ objects:
   vehicles:         {what: "car, bus, train, boat, bicycle (stylised)", phone: green, desktop: green, source: "Kenney vehicle packs", note: "specific Indian vehicles (KSRTC bus, auto) need custom work: yellow", verified: false}
   indian_specifics: {what: "Indian-specific objects: jasmine garland, filter coffee tumbler, auto-rickshaw, kolam, temple lamp", phone: yellow, desktop: yellow, source: "custom low-poly", note: "few free models exist; a good seed-library target", verified: false}
   envelope_letter:  {what: "an envelope or letter that opens to reveal text", phone: green, desktop: green, source: "simple geometry + GSAP", verified: false}
-  photo_frames:     {what: "the sender's photos in frames, polaroids, a gallery wall, floating pictures", phone: green, desktop: green, source: "drei Image", note: "needs the sender's photos; must work without them", verified: false}
+  photo_frames:     {what: "the sender's photos: a standing frame, a polaroid with its caption, a photo that rises and glows; each can start hidden and be revealed", phone: green, desktop: green, source: "kit photo props (M5)", note: "needs the sender's photos; must work without them; one photo per object", verified: true}
   stylised_people:  {what: "simple faceless or silhouette figures standing in for the couple", phone: yellow, desktop: yellow, source: "Quaternius characters / silhouettes", note: "silhouettes are fine; likeness is not", verified: false}
 
 effects:

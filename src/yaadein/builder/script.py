@@ -20,6 +20,7 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from yaadein.builder import director, editor
+from yaadein.builder import photos as photo_files
 from yaadein.builder.design import GiftDesign, SceneDesign
 from yaadein.builder.orchestrator import BuildFailed, StepContext, StepFailed
 from yaadein.builder.state import Issue, TextsState
@@ -29,7 +30,7 @@ from yaadein.core import kit
 from yaadein.core.config import ROOT
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
-from yaadein.core.schemas.scene import Editable, Ending, Manifest, Music, Scene, Script, Theme
+from yaadein.core.schemas.scene import Editable, Ending, Manifest, Music, Scene, Script, Theme, photo_params
 
 log = logging.getLogger(__name__)
 P = director.P
@@ -188,7 +189,8 @@ def assemble(state, target: str, editables: dict[str, dict]) -> tuple[Script, Ma
     script = Script(format=1, player=player_version(), target=target, theme=theme_of(design),
                     scenes=[Scene.model_validate(s.script) for s in state.scenes],
                     ending=Ending(text="letter", style=LETTER_STYLE, then="signoff"))
-    return script, Manifest.model_validate({"editables": editables})
+    photos = (state.texts.manifest or {}).get("photos", {}) if state.texts else {}
+    return script, Manifest.model_validate({"editables": editables, "photos": photos})
 
 
 # ---- code checks --------------------------------------------------------------------------------------------------
@@ -197,11 +199,14 @@ def scene_issues(scene: Scene, design_scene: SceneDesign, needs: dict[str, tuple
                  lines: dict[str, str], theme: Theme, last: bool) -> list[Issue]:
     issues: list[Issue] = []
     add = lambda path, rule, msg: issues.append(Issue(path=path, rule=rule, message=msg))  # noqa: E731
-    # the scene validator, on a one-scene script (only this scene's signature count is meaningless here)
+    # the scene validator, on a one-scene script (only this scene's signature count is meaningless here); the photos
+    # it may show are the ones its design gives its objects
     one = Script(format=1, player=player_version(), target="both", theme=theme,
                  scenes=[scene.model_copy(update={"signature": True})], ending=None)
-    for i in validate(one, Manifest(editables=lines_manifest(lines)), kit.catalogue()):
-        if i.rule != "signature_count":
+    shown = {o.photo.lower(): {"file": f"media/{o.photo.lower()}.jpg", "width": 4, "height": 3}
+             for o in design_scene.objects if o.photo}
+    for i in validate(one, Manifest(editables=lines_manifest(lines), photos=shown), kit.catalogue()):
+        if i.rule not in ("signature_count", "unused_photo"):
             add(i.path, i.rule, i.message)
 
     setting = design_scene.setting.id
@@ -288,14 +293,25 @@ async def script_scene(ctx: StepContext, index: int, design: GiftDesign, needs: 
 
     def check(out: SceneOut) -> list[Issue]:
         try:
-            scene = to_scene(out, f"scene{index + 1}", title, ds.signature)
+            scene = pin_photos(to_scene(out, f"scene{index + 1}", title, ds.signature), needs)
         except ValidationError as e:
             return director.schema_issues(e, "scene")
         return scene_issues(scene, ds, needs, lines, theme, last)
 
     out = await director.ask(ctx, "script", key or f"scene{index}", system, user, SceneOut, check, MAX_TOKENS,
                              temperature=0.4)
-    return to_scene(out, f"scene{index + 1}", title, ds.signature)
+    return pin_photos(to_scene(out, f"scene{index + 1}", title, ds.signature), needs)
+
+
+def pin_photos(scene: Scene, needs: dict[str, tuple[str, dict | None]]) -> Scene:
+    """Code sets each photo prop's photo, as matched: the model can't drop or swap a sender's photo."""
+    cat = kit.catalogue()
+    for p in scene.props:
+        ref, fixed = needs.get(p.id, (None, None))
+        c = cat.get(p.use)
+        if fixed and c is not None and p.use == ref:
+            p.params.update({n: fixed[n] for n in photo_params(c) if n in fixed})
+    return scene
 
 
 async def step(ctx: StepContext) -> None:
@@ -316,4 +332,14 @@ async def step(ctx: StepContext) -> None:
             raise BuildFailed(f"script: scene {i} still breaks rules after repairs ({e})") from None
         s.script = scene.model_dump(mode="json", by_alias=True, exclude_none=True)
         await ctx.save()                  # each finished scene survives a crash
-    ctx.state.texts = TextsState(manifest={"editables": manifest})
+    brief = await _brief(ctx)
+    photos, captions, uploads = await photo_files.manifest_part(ctx.state.gift_id, [s.script for s in ctx.state.scenes],
+                                                      brief.photos)
+    manifest.update(captions)
+    ctx.state.texts = TextsState(manifest={"editables": manifest, "photos": photos}, photo_uploads=uploads)
+
+
+async def _brief(ctx: StepContext):
+    from yaadein.concepts.brief import load_brief
+    async with db.acquire() as conn:
+        return await load_brief(conn, ctx.state.gift_id)

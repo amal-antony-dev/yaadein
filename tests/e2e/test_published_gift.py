@@ -125,3 +125,45 @@ def test_a_queued_publish_smoke_tests_without_knowing_the_answer(api):
             await db.close_pool()
     code, status = asyncio.run(run())
     assert status == "live"
+
+
+def test_a_published_gift_shows_its_photos_only_after_the_lock(api, tmp_path):
+    """M5: the photos ship in media/, can't be fetched before the lock opens (no signed link), and load in the
+    recipient's browser once it does."""
+    import urllib.error
+    import urllib.request
+    from playwright.sync_api import sync_playwright
+    import photo_gift
+    from yaadein.core.config import settings
+    from yaadein.core.db import pool as db
+    from yaadein.deployer import publish as pub
+
+    gift = photo_gift.write(tmp_path / "gift")
+    settings().storage_dir = api
+
+    async def run():
+        await db.open_pool(TEST_DSN)
+        try:
+            return await pub.publish(gift, title="A gift for you",
+                                     lock=pub.Lock("question", ["Chennai Mail"], "Where did we first meet?"), base_url=BASE)
+        finally:
+            await db.close_pool()
+    p = asyncio.run(run())
+    for url in (f"{BASE}/api/g/{p.code}/media/p1.jpg", f"{p.link}media/p1.jpg", f"{p.link}gift/media/p1.jpg"):
+        with pytest.raises(urllib.error.HTTPError):          # locked: no way to the photo without a signed link
+            urllib.request.urlopen(url)
+    errors = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(p.link + "?quality=low")
+        page.wait_for_selector("[data-testid=lock]", timeout=20000)
+        page.fill("[data-testid=answer]", "chennai mail")
+        page.click("[data-testid=open]")
+        page.wait_for_function("window.__yaadein.scene === 'train'", timeout=20000)
+        page.wait_for_function("window.__yaadein.photos.loaded.length >= 1", timeout=30000)
+        assert page.evaluate("window.__yaadein.photos.failed") == []
+        assert all(u.startswith("blob:") for u in page.evaluate("window.__yaadein.photos.loaded"))   # fetched once
+        browser.close()
+    assert not [e for e in errors if "WebGL" not in e], errors

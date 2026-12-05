@@ -34,6 +34,7 @@ from yaadein.core.schemas import events as E
 from yaadein.concepts import service as concepts
 from yaadein.concepts.machine import ConceptState
 from yaadein.core.gifts import ActionRejected, Busy
+from yaadein.core.published import SAFE_MEDIA
 from yaadein.core.schemas.actions import CONCEPT_ACTIONS, PUBLISH_ACTIONS, ActionIn
 from yaadein.deployer import service as publishing
 from yaadein.intake import photos as photo_proc
@@ -240,7 +241,12 @@ async def preview(path: str, gift_id: UUID = Depends(require_sender)):
     if path in ("", "index.html"):
         page = (await asyncio.to_thread(storage.get, f"{pre}/player/index.html")).decode()
         return HTMLResponse(page.replace("</head>", '<meta name="robots" content="noindex"></head>', 1), headers=PRIVATE)
-    key = f"{pre}/{PREVIEW_FILES[path]}" if path in PREVIEW_FILES else f"{pre}/player/{path}"
+    if path in PREVIEW_FILES:
+        key = f"{pre}/{PREVIEW_FILES[path]}"
+    elif path.startswith("gift/media/") and SAFE_MEDIA.match(path.removeprefix("gift/media/")):
+        key = f"{pre}/media/{path.removeprefix('gift/media/')}"     # the sender's photos, for their own preview
+    else:
+        key = f"{pre}/player/{path}"
     if not storage.exists(key):
         raise HTTPException(status_code=404)
     return FileResponse(storage.local_path(key), media_type=mimetypes.guess_type(path)[0], headers=PRIVATE)
@@ -276,10 +282,16 @@ async def texts(gift_id: UUID = Depends(require_sender)):
     order: dict[str, int | None] = {}   # text id -> its scene number (None: the ending), in the order they're seen
     try:
         script = json.loads(await asyncio.to_thread(storage.get, f"{build['state']['package']}/scene.json"))
+        photos = manifest.get("photos") or {}
         for n, scene in enumerate(script["scenes"], 1):
             for cue in scene["timeline"]:
                 if cue.get("do") == "show" and cue.get("text") in eds:
                     order.setdefault(cue["text"], n)
+            for prop in scene.get("props", []):      # a photo's caption belongs to the scene that shows the photo
+                for k, v in (prop.get("params") or {}).items():
+                    caption = (photos.get(v) or {}).get("caption") if (k == "photo" or k.startswith("photo_")) else None
+                    if caption in eds:
+                        order.setdefault(caption, n)
         for key in ("text", "then"):
             if (script.get("ending") or {}).get(key) in eds:
                 order.setdefault(script["ending"][key], None)

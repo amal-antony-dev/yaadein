@@ -289,3 +289,31 @@ async def test_a_confirmed_fit_stays_and_names_never_reach_a_brief(fit_check, mo
 async def test_the_visual_fit_check_is_off_by_default():
     m = M.SceneMatch.model_validate(verdicts())
     assert await M.visual_fit(None, SCENE, m, "low_poly", NAMES) is m
+
+
+# ---- photos (M5) ---------------------------------------------------------------------------------------------------
+
+def _photo_scene():
+    s = SCENE.model_copy(deep=True)
+    s.objects[0].photo = "P1"
+    return s
+
+
+def test_an_object_with_a_photo_must_fit_a_photo_component():
+    scene = _photo_scene()
+    frame = {"object_0": {"component": "kit:prop/photo_frame@1", "params": {"frame": "gold"}}}
+    assert rules(verdicts(**frame), scene) == []                        # photo left out: code sets it
+    assert rules(verdicts(), scene) == ["photo_component"]              # the snack packet can't show a photo
+    assert rules(verdicts(object_0={"verdict": "no", "component": None, "params": {}, "brief": brief("print")}),
+                 scene) == ["photo_component"]                          # the Author never makes photo components
+    assert "photo_component" in rules(verdicts(**frame))              # ... and they are for photo objects only
+
+
+def test_code_sets_the_photo_and_photo_components_are_always_candidates(monkeypatch):
+    scene = _photo_scene()
+    m = M.SceneMatch.model_validate(verdicts(object_0={"component": "kit:prop/polaroid@1", "params": {}}))
+    M.set_photos(m, scene)
+    assert next(v for v in m.verdicts if v.element == "object_0").params == {"photo": "p1"}
+    assert "[shows one of the sender's photos]" in dict((e, w) for e, _, w in M.elements(scene))["object_0"]
+    assert {c.ref for c in M.photo_components()} == {"kit:prop/photo_frame@1", "kit:prop/polaroid@1",
+                                                     "kit:prop/floating_photo@1"}
