@@ -391,6 +391,17 @@ belongs to the verifier (§4.4).
 
 ---
 
+### 4.6 The sender app (built, 2026-12-05)
+Plain HTML, CSS and JavaScript in `api/static/` (no framework, no build step; React stays only in the player),
+mobile-first, system fonts only, served under the sender's cookie path. Two halves:
+- **Making** (`/make`, then `/gifts/<id>/make`): basics (names, relationship and occasion as chips), the interview
+  as a chat (reply chips, skip, "that's enough", the checkpoint), photos with captions and their memory, device and
+  vibe as big choices, the ideas as swipe cards, refining (tweak chips or own words, versions to go back to), then
+  "make this gift".
+- **Finishing** (`/gifts/<id>/finish`): building progress, the preview in a phone frame, every text with its limit
+  (saved through the limits and the safety check), the lock, approve, the gift link and the edit link shown once.
+The old page at `/` stays a test harness for development.
+
 ## 5. Runtime: how a gift runs
 Building happens on our servers once; rendering happens entirely in the recipient's browser. The server never
 renders 3D: it serves files and guards personal content.

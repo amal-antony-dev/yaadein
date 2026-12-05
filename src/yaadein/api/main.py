@@ -40,6 +40,12 @@ async def db_busy(_request: Request, _exc: DBBusy):
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+@app.get("/make", include_in_schema=False)
+async def make_start():
+    """The sender app's welcome page (the old test page stays at / for development)."""
+    return FileResponse(STATIC / "make" / "start.html")
+
+
 @app.get("/", include_in_schema=False)
 async def index():
     return FileResponse(STATIC / "index.html")

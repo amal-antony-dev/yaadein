@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Make a gift · Yaadein</title>
+  <link rel="stylesheet" href="/static/finish/finish.css">
+  <link rel="stylesheet" href="/static/make/make.css">
+</head>
+<body>
+<main>
+  <section class="view">
+    <p class="eyebrow">Yaadein</p>
+    <h1>Turn your memories into a gift</h1>
+    <p class="lead">Tell us about someone you love. We'll make a small, private 3D world from your memories, just for
+      them, behind a question only they can answer.</p>
+    <ul class="promise">
+      <li>You only talk: no design, no technical steps.</li>
+      <li>About 15 minutes of memories, then a few minutes to build.</li>
+      <li>Private: only someone with the link and the answer can open it.</li>
+    </ul>
+    <p id="startError" class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="button" id="start">Make a gift</button>
+    </div>
+    <p id="resume" hidden><a class="link" id="resumeLink">Continue the gift you started</a></p>
+  </section>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  let last = null;
+  try { last = localStorage.getItem("yaadein.gift"); } catch { /* private mode: no resume link */ }
+  if (last) { $("resumeLink").href = `/gifts/${last}/make`; $("resume").hidden = false; }
+  $("start").addEventListener("click", async () => {
+    $("start").disabled = true;
+    try {
+      const r = await fetch("/gifts", { method: "POST", credentials: "same-origin" });
+      if (!r.ok) throw new Error();
+      const { gift_id } = await r.json();
+      try { localStorage.setItem("yaadein.gift", gift_id); } catch { /* fine */ }
+      location.href = `/gifts/${gift_id}/make`;
+    } catch {
+      $("startError").textContent = "We couldn't start just now. Please try again in a moment.";
+      $("startError").hidden = false;
+      $("start").disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

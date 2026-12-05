@@ -252,6 +252,14 @@ async def preview(path: str, gift_id: UUID = Depends(require_sender)):
 FINISH = Path(__file__).parents[1] / "static" / "finish" / "index.html"
 
 
+MAKE = Path(__file__).parents[1] / "static" / "make" / "index.html"
+
+
+@router.get("/{gift_id}/make", include_in_schema=False)
+async def make(gift_id: UUID = Depends(require_sender)):
+    return HTMLResponse(MAKE.read_text(), headers=PRIVATE)
+
+
 @router.get("/{gift_id}/finish", include_in_schema=False)
 async def finish(gift_id: UUID = Depends(require_sender)):
     return HTMLResponse(FINISH.read_text(), headers=PRIVATE)

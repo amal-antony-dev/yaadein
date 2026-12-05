@@ -75,7 +75,8 @@ async function start() {
     doneState(snap.published.status === "live" ? "live" : "publishing", snap.published.link);
     $("lostEdit").hidden = false;
   } else if (!snap.build) {
-    show("missing");
+    if (snap.stage === "building") { progress("design"); show("building"); }   // queued: a worker starts it soon
+    else show("missing");
   } else if (snap.build.status === "ready") {
     show("preview");
   } else if (snap.build.status === "failed") {

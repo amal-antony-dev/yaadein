@@ -14,7 +14,7 @@ committed): `GEMINI_API_KEY`, `GROQ_API_KEY`, `DATABASE_URL`.
 uv sync && (cd player && npm ci)
 uv run python -m yaadein.core.db.migrate              # apply migrations, refresh schema.sql
 uv run python -m yaadein.retrieval sync               # load the kit into Postgres for retrieval (after kit changes)
-uv run uvicorn yaadein.api.main:app --port 8000       # sender API, sender page (/static/index.html), recipient pages
+uv run uvicorn yaadein.api.main:app --port 8000       # API; senders start at /make; recipients at /g/<code>/
 uv run python -m yaadein.concepts.worker              # concept rounds and refinements
 uv run python -m yaadein.builder.worker               # builds: design → match → Authors → script → texts → verify → package
 uv run python -m yaadein.deployer.worker              # publishing approved gifts

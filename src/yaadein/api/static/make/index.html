@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Your gift · Yaadein</title>
+  <link rel="stylesheet" href="/static/finish/finish.css">
+  <link rel="stylesheet" href="/static/make/make.css">
+  <script type="module" src="/static/make/make.js"></script>
+</head>
+<body>
+<main id="app">
+
+  <!-- 1. basics -->
+  <section id="basics" class="view" hidden>
+    <p class="eyebrow">Let's begin</p>
+    <h1>Who is this gift for?</h1>
+    <form id="basicsForm" novalidate>
+      <label class="field"><span>Your name</span><input id="senderName" maxlength="120" autocomplete="given-name"></label>
+      <label class="field"><span>Their name</span><input id="recipientName" maxlength="120" autocomplete="off"></label>
+      <label class="field"><span>What do you call them? <small>(optional: a nickname)</small></span>
+        <input id="nickname" maxlength="120" autocomplete="off"></label>
+      <div class="field"><span>They are your…</span>
+        <div class="chips" id="relationship" data-other="relationshipOther">
+          <button type="button">Partner</button><button type="button">Parent</button><button type="button">Friend</button>
+          <button type="button">Sibling</button><button type="button">Child</button><button type="button">Grandparent</button>
+          <button type="button" data-other>Someone else</button>
+        </div>
+        <input id="relationshipOther" maxlength="120" placeholder="Who are they to you?" hidden>
+      </div>
+      <div class="field"><span>The occasion</span>
+        <div class="chips" id="occasion" data-other="occasionOther">
+          <button type="button">Birthday</button><button type="button">Anniversary</button>
+          <button type="button">Just because</button><button type="button">Thank you</button>
+          <button type="button">Apology</button><button type="button" data-other>Something else</button>
+        </div>
+        <input id="occasionOther" maxlength="120" placeholder="What's the occasion?" hidden>
+      </div>
+      <p id="basicsError" class="error" role="alert" hidden></p>
+      <div class="actions"><button type="submit" class="button" id="basicsGo">Start</button></div>
+    </form>
+  </section>
+
+  <!-- 2. the interview: a chat -->
+  <section id="interview" class="view chat-view" hidden>
+    <div id="chat" class="chat" aria-live="polite"></div>
+    <div id="typing" class="typing" hidden><span></span><span></span><span></span></div>
+    <div id="replyOptions" class="chips reply" hidden></div>
+    <p id="chatError" class="error" role="alert" hidden></p>
+    <form id="composer" class="composer" hidden>
+      <textarea id="answer" rows="1" maxlength="4000" placeholder="Write your answer…" aria-label="Your answer"></textarea>
+      <button type="submit" class="send" id="send" aria-label="Send">➤</button>
+    </form>
+    <div id="softActions" class="soft-actions" hidden>
+      <button type="button" class="link" id="skip">Skip this one</button>
+      <button type="button" class="link" id="enough">That's enough questions</button>
+    </div>
+  </section>
+
+  <!-- 3. photos -->
+  <section id="photos" class="view" hidden>
+    <p class="eyebrow">Photos (optional)</p>
+    <h1>Add a few photos?</h1>
+    <p class="lead" id="photosText"></p>
+    <div id="photoList" class="photo-list"></div>
+    <input type="file" id="photoInput" accept="image/*" multiple hidden>
+    <p class="note"><span id="photoCount">0</span> of 15</p>
+    <p id="photosError" class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="button quiet" id="addPhotos">Add photos</button>
+      <button type="button" class="button" id="photosDone">Continue</button>
+    </div>
+  </section>
+
+  <!-- 4. device and vibe: big choices -->
+  <section id="choose" class="view" hidden>
+    <p class="eyebrow" id="chooseEyebrow"></p>
+    <h1 id="chooseTitle"></h1>
+    <div id="chooseOptions" class="options"></div>
+    <p id="chooseError" class="error" role="alert" hidden></p>
+  </section>
+
+  <!-- 5. ideas: swipe cards -->
+  <section id="ideas" class="view" hidden>
+    <p class="eyebrow">Ideas for your gift</p>
+    <h1 id="ideasTitle">Here's what we imagined</h1>
+    <p class="lead" id="ideasStatus"></p>
+    <div id="cards" class="cards" tabindex="0" aria-label="Gift ideas: swipe to see each"></div>
+    <div id="dots" class="dots" aria-hidden="true"></div>
+    <p id="ideasError" class="error" role="alert" hidden></p>
+    <div class="actions" id="moreBox" hidden>
+      <button type="button" class="button quiet" id="moreIdeas">Show me other ideas</button>
+    </div>
+  </section>
+
+  <!-- 6. refining the chosen idea -->
+  <section id="refine" class="view" hidden>
+    <p class="eyebrow">Your idea</p>
+    <h1>Make it yours</h1>
+    <p class="lead" id="refineStatus">Change anything you like, in your own words. When it feels right, make it.</p>
+    <div id="chosenCard"></div>
+    <div id="versions" class="versions"></div>
+    <div id="tweaks" class="chips"></div>
+    <form id="tweakForm" class="composer">
+      <textarea id="tweakText" rows="1" maxlength="4000" placeholder="Change something…" aria-label="What to change"></textarea>
+      <button type="submit" class="send" aria-label="Send">➤</button>
+    </form>
+    <p id="refineError" class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="button quiet" id="backToIdeas">See the other ideas</button>
+      <button type="button" class="button" id="accept">Make this gift</button>
+    </div>
+  </section>
+
+  <section id="loading" class="view"><p class="lead">One moment…</p></section>
+  <section id="missing" class="view" hidden>
+    <h1>We can't find this gift</h1>
+    <p class="lead">Open it on the phone or computer you started it on, or <a href="/make">start a new one</a>.</p>
+  </section>
+</main>
+</body>
+</html>
