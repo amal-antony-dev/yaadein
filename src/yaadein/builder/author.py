@@ -48,7 +48,7 @@ MAX_CODE = 12_000
 MAX_TOKENS = 4500           # Groq: its 8K tokens/minute must hold the prompt and the reply
 GEMINI_MAX_TOKENS = 12_000  # Gemini has room: a long component must not be cut off mid-JSON
 WAIT = 180.0
-STYLES = ["low_poly", "toon", "pastel"]
+STYLES = ["low_poly", "toon", "pastel"]   # what a new component is made for; the later styles reuse these (core/styles.py)
 ROLES = "base, floor, wall, accent, text, wood, fabric, metal, glass, plant, light"
 # worked examples per kind: effects come in two kinds (played at a target by a cue; scene-wide, around the view)
 EXAMPLES = {"prop": ["kit:prop/desk_lamp@1"], "fx": ["kit:fx/glow_grow@1", "kit:fx/fireflies@1"],

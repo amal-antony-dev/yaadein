@@ -30,7 +30,7 @@ VIEWPORTS = {"phone": {"width": 360, "height": 740}, "laptop": {"width": 1280, "
 LAUNCH_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
 BLOCKING = {"no_start", "stuck", "camera_never_settles", "prop_missing", "no_hint", "hint_off_screen",
             "dead_interaction", "text_missing", "text_wrong", "no_ending", "console_error", "outside_request",
-            "photo_not_seen", "photo_not_loaded"}
+            "photo_not_seen", "photo_not_loaded", "style_not_applied"}
 MIN_ON_SCREEN = 6 / 9         # of the prop's 9 sample points
 MIN_SEEN = 5 / 9
 MIN_HEIGHT = 0.06
@@ -142,6 +142,20 @@ async def _serve(route, gift: Path, dist: Path, outside: list[str], sizes: dict[
     await route.fulfill(path=str(f))
 
 
+OUTLINED = {"toon", "watercolour", "paper_cut"}      # styles that draw a line round objects (player runtime/styles.ts)
+
+
+def style_issues(style: str, seen: dict | None, label: str) -> list[Issue]:
+    """The gift renders in its look: the player knew the style (an unknown one plays as low_poly), and a style with
+    outlines drew some once the first scene had settled."""
+    if not seen or seen.get("applied") != style:
+        return [Issue(path=f"gift:{label}", rule="style_not_applied", message=(
+            f"the gift should look '{style}' but plays as '{(seen or {}).get('applied')}'"))]
+    if style in OUTLINED and not seen.get("outlines"):
+        return [Issue(path=f"gift:{label}", rule="no_outlines", message=f"the '{style}' look draws no outlines")]
+    return []
+
+
 async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, report: PlayReport) -> None:
     script = json.loads((gift / "scene.json").read_text())
     manifest = json.loads((gift / "manifest.json").read_text())["editables"]
@@ -222,6 +236,9 @@ async def _play_one(browser, label: str, gift: Path, dist: Path, screens: Path, 
             shot = screens / f"{label}-{sid}.png"
             await page.screenshot(path=str(shot))
             report.screenshots.append(shot)
+            if sid == script["scenes"][0]["id"]:
+                report.findings.extend(style_issues(script["theme"]["style"],
+                                                    await page.evaluate("window.__yaadein.style || null"), label))
             await page.click("[data-testid=continue]")
 
         try:

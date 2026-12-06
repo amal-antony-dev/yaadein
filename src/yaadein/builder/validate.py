@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 import jsonschema
 
+from yaadein.core import styles
+
 from yaadein.core.schemas.scene import SCREEN_ANCHORS, KitComponent, Manifest, Script, photo_params
 
 EXPECTED_KIND = {"environment": "env", "prop": "prop", "effect": "fx", "camera": "cam", "style": "text",
@@ -40,7 +42,7 @@ def validate(script: Script, manifest: Manifest, kit: dict[str, KitComponent]) -
             add(path, "wrong_kind", f"{ref} is a {c.kind}, but a {EXPECTED_KIND[role]} is needed here")
         if c.status == "deprecated":
             add(path, "deprecated_component", f"{ref} is deprecated")
-        if c.styles and script.theme.style not in c.styles:
+        if not styles.supports(c.styles, script.theme.style):
             add(path, "style_mismatch", f"{ref} supports styles {c.styles}, not '{script.theme.style}'")
         if params is not None:
             for err in jsonschema.Draft202012Validator(c.params).iter_errors(params):

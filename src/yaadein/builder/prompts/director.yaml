@@ -19,7 +19,10 @@ design_system: |
     recipient's tap or hold.
   - Effects: particles (dust, petals, fireflies, rain, sparkles), a glow that grows, light changing.
   - Transitions between scenes: a fade (to a colour) or a wipe. The gift ends with a letter (written later).
-  - Looks: low_poly, toon or pastel; one palette and lighting for the whole gift; background music by mood.
+  - Looks: ONE style for the whole gift, chosen for the memories and the vibe (no default: a gift about a calm
+    sea and one about a noisy birthday should not look alike), with one palette, lighting and font:
+    $styles
+    Pick the font from the ones listed for the style. Background music by mood.
   $photos
   - There is NO recorded voice. Where the concept uses a voice note or anything else not possible here, use that
     part's "alternative" from the concept and list it in used_alternatives.

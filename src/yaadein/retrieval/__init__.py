@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Protocol
 
-from yaadein.core import kit
+from yaadein.core import kit, styles
 from yaadein.core.config import ROOT, settings
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
@@ -160,8 +160,9 @@ class Index:
         k = k or TOP_K
         must = [qm.FieldCondition(key="kind", match=qm.MatchValue(value=kind)),
                 qm.FieldCondition(key="status", match=qm.MatchAny(any=list(USABLE)))]
-        if style:     # a component that names no styles works with any
-            must.append(qm.Filter(should=[qm.FieldCondition(key="styles", match=qm.MatchValue(value=style)),
+        if style:     # a component that names no styles works with any; a later style uses its family's components
+            must.append(qm.Filter(should=[qm.FieldCondition(key="styles", match=qm.MatchAny(any=list(
+                                              dict.fromkeys([style, styles.family(style)])))),
                                           qm.IsEmptyCondition(is_empty=qm.PayloadField(key="styles"))]))
         flt = qm.Filter(must=must)
         (d,), ((si, sv),) = self.models.dense([query]), self.models.sparse([query])

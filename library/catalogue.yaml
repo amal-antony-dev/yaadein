@@ -66,11 +66,12 @@ interactions:
   mini_game:        {what: "a small playful game (catch falling hearts, find hidden items)", phone: yellow, desktop: yellow, source: "custom logic", verified: false}
   device_tilt:      {what: "tilt the phone to look around", phone: yellow, desktop: red, source: "DeviceOrientation", note: "needs permission on iOS; desktop has no tilt", verified: false}
 
-styles:
-  low_poly:         {what: "clean low-poly geometric look", phone: green, desktop: green, verified: false}
-  toon_cel:         {what: "cartoon / cel-shaded look with outlines", phone: green, desktop: green, source: "toon material", verified: false}
-  watercolour_paper: {what: "painterly, paper or watercolour look", phone: yellow, desktop: yellow, source: "custom shader/textures", verified: false}
-  dreamy_pastel:    {what: "soft pastel gradients, gentle fog, glow", phone: green, desktop: green, verified: false}
+styles:             # the player's looks: core/styles.py and player runtime/styles.ts (M5 slice 3)
+  low_poly:         {what: "clean low-poly geometric look", phone: green, desktop: green, source: "style low_poly", verified: true}
+  toon_cel:         {what: "cartoon / cel-shaded look with ink outlines", phone: green, desktop: green, source: "style toon", verified: true}
+  watercolour_paper: {what: "painted look: soft washes of colour on paper, gentle lines", phone: green, desktop: green, source: "style watercolour", note: "a painted impression, not real paint simulation", verified: true}
+  paper_cut:        {what: "layered paper craft: flat two-tone card with pale cut edges and a paper grain", phone: green, desktop: green, source: "style paper_cut", verified: true}
+  dreamy_pastel:    {what: "soft pastel colours, gentle light and haze", phone: green, desktop: green, source: "style pastel", verified: true}
   photoreal:        {what: "photorealistic look", phone: red, desktop: yellow, note: "heavy and uncanny; stylised is better for gifts", verified: false}
 
 never_allowed:      # red everywhere, safety and rights

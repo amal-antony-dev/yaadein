@@ -391,6 +391,35 @@ model wrote.
   showed only the last (now a validator rule).
 - Slice 2 (the photo reader in the interview, HEIC) is in §4.1. No real photo has gone through a real model yet.
 
+#### 4.3.4 Styles (built, M5 slice 3: 2026-12-06)
+Five looks, one per gift, defined once in the player (`runtime/styles.ts`) and named on the Python side
+(`core/styles.py`; a test keeps the two equal). A style changes how every component is drawn without the component
+knowing: its materials (through `StyledMaterial` / `KitModel`), outlines, the strength of the light, and a texture
+laid over the picture (CSS, under the texts).
+
+| Style | Materials | Lines | Over the picture | Fonts that go with it |
+|---|---|---|---|---|
+| `low_poly` | flat-shaded facets | none | none | sans_clean, serif_soft, rounded |
+| `toon` | three hard shading steps | ink outline | none | rounded, handwritten, sans_clean |
+| `pastel` | soft, pale, matte | none | a light haze | serif_soft, handwritten, rounded |
+| `watercolour` | soft paint with pigment pools; part of the colour glows so hues stay clear | soft shade line | paper and a wash, darker edges | handwritten, serif_soft |
+| `paper_cut` | two tones of card with a fibre | pale cut edge | paper grain | rounded, handwritten, sans_clean |
+
+- **Outlines** are an inverted hull: each solid object drawn again from the back, pushed out by a fixed number of
+  pixels. Large meshes (walls, floors) and flat or see-through ones are left alone; a fading object hides its line.
+- **Components never need a new version for a style.** The two later styles build on an earlier one's materials
+  (`family`): a component made for `pastel` works in `watercolour`, one made for `toon` in `paper_cut`
+  (validator, retrieval filter).
+- **The Director** is shown every look with what it suits, must pick one (no default), and a font that goes with it
+  (code rule `font_style`). An unknown style name is refused by the scene schema.
+- **Checks:** the player reports the look it applied; the play-through blocks a gift that plays in another look
+  (`style_not_applied`) and warns when an outlined look drew no outlines. A browser test plays the photo gift in all
+  five looks (screenshots in `var/screens/styles/`).
+- Texts follow a little: paper-cut captions sit on a paper label; the letter's paper changes with the look.
+- **Limits:** watercolour is a painted impression (no paint bleeding); fonts are still system fonts plus the bundled
+  Caveat, so "serif_soft" or "rounded" vary by device. Bundling two or three more open-licence fonts would fix that
+  (a download, so it needs a yes).
+
 ### 4.4 Verifier (built: the play-through, M3a; the inspector, M3b)
 | Check | How |
 |---|---|
@@ -526,7 +555,7 @@ golden gifts.
 | **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | **built**, except the phone probe run (laptop: 57–60 fps everywhere; `docs/research/probes.md`) |
 | **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | **built** (M3a; M3b: the Author for props, effects and environments). Results: `docs/reports/2026-12-02-builder.md` |
 | **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | **built** (§4.3.1); retrieval learning and the visual fit check behind switches. 10 Author-made components approved into the kit |
-| **M5** | (1) photos in gifts, (2) photo-aware interview + HEIC, (3) styles, (4) variety and polish; languages when models allow | **in progress**: slices 1 (§4.3.3) and 2 (§4.1, the photo reader) built |
+| **M5** | (1) photos in gifts, (2) photo-aware interview + HEIC, (3) styles, (4) variety and polish; languages when models allow | **in progress**: slices 1 (§4.3.3), 2 (§4.1, the photo reader) and 3 (§4.3.4, styles) built |
 | **M6** | Private beta (paid models): real senders, operator review of every gift | later |
 
 **Later: fine-tuning the Author (agreed 2026-11-29).** The Author's step decides the final quality most. In order:

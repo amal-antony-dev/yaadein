@@ -6,6 +6,8 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { registry } from "../kit/registry.generated";
 import { Credits } from "./Credits";
 import { StyleContext } from "./materials";
+import { Outlines, StyleOverlay } from "./StyleLayer";
+import { styleOf } from "./styles";
 import { PhotoContext } from "./photos";
 import { maxDpr, type Quality } from "./quality";
 import { EventBus, SceneStore, useSceneState } from "./sceneState";
@@ -26,6 +28,11 @@ export function Player({ script, manifest, quality, debug, media }: { script: Sc
   const [phase, setPhase] = useState<Phase>({ kind: "scene", index: startAt });
   const [dpr, setDpr] = useState(maxDpr[quality]);
   const look = useMemo(() => lookOf(script.theme), [script.theme]);
+  const style = useMemo(() => styleOf(script.theme.style), [script.theme.style]);
+  useEffect(() => {
+    const hook = (window as any).__yaadein;
+    if (hook) hook.style = { requested: script.theme.style, applied: style.id, outlines: 0, overlay: style.def.overlay ?? null };
+  }, [script.theme.style, style]);
   const index = phase.kind === "ending" ? script.scenes.length - 1 : phase.index;
   const scene = script.scenes[index];
   const store = useMemo(() => new SceneStore(), [index]);
@@ -64,21 +71,23 @@ export function Player({ script, manifest, quality, debug, media }: { script: Sc
 
   const screenTexts = state.texts.filter((t) => t.on.startsWith("screen."));
   return (
-    <div className="player" style={{ background: look.background, fontFamily: FONTS[script.theme.font], color: look.text,
+    <div className={`player style-${style.id}`} style={{ background: look.background, fontFamily: FONTS[script.theme.font], color: look.text,
                                        ["--accent" as any]: look.accent }}>
       <Canvas dpr={[1, dpr]} camera={{ fov: 50, near: 0.1, far: 500, position: [0, 1.6, 4.5] }} gl={{ antialias: quality !== "low" }}>
         <color attach="background" args={[look.background]} />
         <fog attach="fog" args={[look.background, 8, 22]} />
-        <ambientLight color={look.ambient.color} intensity={look.ambient.intensity} />
-        <directionalLight color={look.sun.color} intensity={look.sun.intensity} position={look.sun.position} />
+        <ambientLight color={look.ambient.color} intensity={look.ambient.intensity * style.def.light.ambient} />
+        <directionalLight color={look.sun.color} intensity={look.sun.intensity * style.def.light.sun} position={look.sun.position} />
+        <Outlines def={style.def} look={look} />
         <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(1, d - 0.25))} />
-        <StyleContext.Provider value={{ style: script.theme.style, look }}>
+        <StyleContext.Provider value={{ style: style.id, look }}>
           <PhotoContext.Provider value={photos}>
-            <SceneView key={scene.id} scene={scene} store={store} bus={bus} look={look} style={script.theme.style}
+            <SceneView key={scene.id} scene={scene} store={store} bus={bus} look={look} style={style.id}
                        quality={quality} manifest={manifest} debug={debug} onReady={onReady} />
           </PhotoContext.Provider>
         </StyleContext.Provider>
       </Canvas>
+      <StyleOverlay def={style.def} />
 
       <div className="screen-texts">
         {(["top", "center", "bottom"] as const).map((pos) => (

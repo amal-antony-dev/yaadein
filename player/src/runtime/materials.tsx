@@ -1,7 +1,10 @@
 // The gift's style (theme.style) as materials. Components ask for a colour ROLE and get the right material for the
-// style, so the same component looks low-poly, toon or pastel without changing its code.
+// style, so the same component looks low-poly, toon, pastel, watercolour or paper-cut without changing its code
+// (the styles themselves: styles.ts).
 import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { styleColor, styleOf } from "./styles";
+import { cardTexture, washTexture } from "./textures";
 import type { Look } from "./theme";
 
 export type ColorRole = "base" | "floor" | "wall" | "accent" | "text" | "wood" | "fabric" | "metal" | "glass" | "plant" | "light";
@@ -26,24 +29,35 @@ export function roleColor(look: Look, role: ColorRole): THREE.Color {
   return c;
 }
 
-let toonGradient: THREE.DataTexture | null = null;
-function gradient(): THREE.DataTexture {
-  if (!toonGradient) {
-    toonGradient = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
-    toonGradient.minFilter = toonGradient.magFilter = THREE.NearestFilter;
-    toonGradient.needsUpdate = true;
+const gradients = new Map<number, THREE.DataTexture>();
+/** Toon shading in hard steps: 3 for toon, 2 for paper-cut (a lit side and a shaded side, like folded card). */
+function gradient(steps: number[]): THREE.DataTexture {
+  const key = steps.length;
+  let t = gradients.get(key);
+  if (!t) {
+    t = new THREE.DataTexture(new Uint8Array(steps), steps.length, 1, THREE.RedFormat);
+    t.minFilter = t.magFilter = THREE.NearestFilter;
+    t.needsUpdate = true;
+    gradients.set(key, t);
   }
-  return toonGradient;
+  return t;
 }
 
 /** The style's material for a colour, as an object (for loaded models). Same rules as <StyledMaterial>. */
 export function styledMaterial(color: THREE.Color, style: string, opts: { emissive?: number; opacity?: number; metal?: boolean } = {}): THREE.Material {
-  const c = style === "pastel" ? color.clone().lerp(new THREE.Color("#ffffff"), 0.35) : color.clone();
+  const { def } = styleOf(style);
+  const c = styleColor(color, def);
   const opacity = opts.opacity ?? 1;
   const common = { color: c, emissive: c, emissiveIntensity: opts.emissive ?? 0, transparent: opacity < 1, opacity };
-  if (style === "toon") return new THREE.MeshToonMaterial({ ...common, gradientMap: gradient() });
-  return new THREE.MeshStandardMaterial({ ...common, flatShading: style === "low_poly", roughness: style === "pastel" ? 1 : 0.85,
-                                          metalness: opts.metal ? 0.4 : 0 });
+  switch (def.material) {
+    case "toon": return new THREE.MeshToonMaterial({ ...common, gradientMap: gradient([90, 170, 255]) });
+    case "card": return new THREE.MeshToonMaterial({ ...common, gradientMap: gradient([150, 255]), map: opacity < 1 ? null : cardTexture() });
+    // paint is lit softly: part of its colour glows through whatever the light does, so hues stay clear, not muddy
+    case "wash": return new THREE.MeshLambertMaterial({ ...common, emissiveIntensity: Math.max(opts.emissive ?? 0, 0.35),
+                                                        map: opacity < 1 ? null : washTexture() });
+    case "soft": return new THREE.MeshStandardMaterial({ ...common, roughness: 1, metalness: opts.metal ? 0.3 : 0 });
+    default: return new THREE.MeshStandardMaterial({ ...common, flatShading: true, roughness: 0.85, metalness: opts.metal ? 0.4 : 0 });
+  }
 }
 
 /** <mesh><boxGeometry/><StyledMaterial role="wood" /></mesh> */

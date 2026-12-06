@@ -116,9 +116,17 @@ class Music(ComponentUse):
 class Theme(Strict):
     palette: list[str] = Field(min_length=2, max_length=6)
     lighting: Literal["warm", "cool", "dusk", "night", "morning", "neutral"]
-    style: str                                # e.g. low_poly, toon, pastel; components must support it
+    style: str                                # one of core/styles.py; components must support it
     font: Literal["serif_soft", "sans_clean", "handwritten", "rounded"]
     music: Music | None = None
+
+    @field_validator("style")
+    @classmethod
+    def _style(cls, v):
+        from yaadein.core.styles import NAMES
+        if v not in NAMES:
+            raise ValueError(f"style must be one of {', '.join(NAMES)}")
+        return v
 
     @field_validator("palette")
     @classmethod

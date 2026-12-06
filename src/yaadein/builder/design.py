@@ -21,6 +21,7 @@ from yaadein.builder.orchestrator import BuildFailed, StepContext, StepFailed
 from yaadein.builder.state import Issue, SceneState
 from yaadein.concepts.brief import Brief, load_brief
 from yaadein.concepts.schemas import Concept
+from yaadein.core import styles
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 
@@ -77,7 +78,7 @@ class SceneDesign(BaseModel):
 
 
 class Theme(BaseModel):
-    style: Literal["low_poly", "toon", "pastel"]
+    style: Literal["low_poly", "toon", "pastel", "watercolour", "paper_cut"]   # core/styles.py (a test keeps them equal)
     palette: list[str] = Field(min_length=3, max_length=5)    # hex colours: base first, accent, light last
 
     @field_validator("palette", mode="before")
@@ -150,6 +151,10 @@ def design_issues(design: GiftDesign, concept: Concept, photos: set[str] = froze
     for c in design.theme.palette:
         if not HEX.match(c):
             add("theme.palette", "palette_hex", f"'{c}' is not a hex colour like #14213d")
+    fonts = styles.STYLES[design.theme.style].fonts
+    if design.theme.font not in fonts:
+        add("theme.font", "font_style", f"the {design.theme.style} look goes with the fonts {', '.join(fonts)}, "
+                                        f"not {design.theme.font}")
 
     ids: dict[str, str] = {}
     for i, s in enumerate(design.scenes):
@@ -207,7 +212,8 @@ def design_issues(design: GiftDesign, concept: Concept, photos: set[str] = froze
 # ---- the step -----------------------------------------------------------------------------------------------------
 
 def prompt(brief: Brief, concept: Concept, target: str, vibe: str | None) -> tuple[str, str]:
-    system = P.render("design_system", photos=P.render("photos_some" if brief.photos else "photos_none"))
+    system = P.render("design_system", photos=P.render("photos_some" if brief.photos else "photos_none"),
+                      styles=styles.menu())
     user = P.render("design_user", brief=brief.text, concept=json.dumps(concept.model_dump(), ensure_ascii=False, indent=1),
                     target="phones and laptops" if target == "both" else "laptops only",
                     vibe=vibe or "let the memories decide", scenes=len(concept.scenes))

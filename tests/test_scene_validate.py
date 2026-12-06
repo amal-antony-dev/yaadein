@@ -53,7 +53,6 @@ def test_the_hand_written_gift_is_valid():
     (lambda s: s["scenes"][0]["timeline"].append({"at": "start", "do": "show", "text": "train.line9",
                                                    "style": "kit:text/caption@1", "on": "screen.top"}), "unknown_text"),
     (lambda s: s["scenes"][0].update(signature=True), "signature_count"),
-    (lambda s: s["theme"].update(style="photoreal"), "style_mismatch"),
     (lambda s: s["scenes"][0]["timeline"][0].update(**{"from": "window.glass"}), "anchor_kind"),
 ])
 def test_each_mistake_is_caught_by_name(change, expected):
@@ -117,3 +116,21 @@ def test_photo_files_and_ids_are_strict():
     m["photos"] = {"kavya": {"file": "media/p1.jpg", "width": 1, "height": 1}}
     with pytest.raises(ValidationError):
         Manifest.model_validate(m)
+
+
+def test_styles_are_named_and_later_ones_use_their_familys_components():
+    """M5 slice 3: an unknown look is refused; "watercolour" can use pastel components and "paper_cut" toon ones."""
+    import copy
+    import pydantic
+    from yaadein.core import styles
+    bad = copy.deepcopy(SCRIPT)
+    bad["theme"]["style"] = "photoreal"
+    with pytest.raises(pydantic.ValidationError, match="style must be one of"):
+        Script.model_validate(bad)
+    assert styles.supports(["low_poly", "toon", "pastel"], "watercolour")
+    assert styles.supports(["toon"], "paper_cut") and not styles.supports(["pastel"], "paper_cut")
+    assert styles.supports([], "paper_cut") and not styles.supports(["low_poly"], "toon")
+    for name in styles.NAMES:
+        ok = copy.deepcopy(SCRIPT)
+        ok["theme"]["style"] = name
+        assert "style_mismatch" not in rules(ok), name          # the whole seed kit works in every look

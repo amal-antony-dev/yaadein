@@ -55,3 +55,28 @@ def test_a_gift_with_photos_plays_clean_on_phone_and_laptop(dist, tmp_path):
         shutil.copy(shot, keep / shot.name)
     assert r.findings == [], r.findings
     assert 0 < r.loaded["phone"] < PT.MAX_BYTES, r.loaded
+
+
+@pytest.mark.parametrize("style", ["low_poly", "toon", "pastel", "watercolour", "paper_cut"])
+def test_the_gift_plays_clean_in_every_look(dist, tmp_path, style):
+    """M5 slice 3: the photo gift in each look plays clean, the player applied that look (outlines where it has
+    them). Screenshots kept in var/screens/styles/<style>/ to look at."""
+    import photo_gift
+    from yaadein.core.styles import STYLES
+    gift = photo_gift.write(tmp_path / "gift")
+    script = json.loads((gift / "scene.json").read_text())
+    script["theme"]["style"] = style
+    script["theme"]["font"] = STYLES[style].fonts[0]
+    (gift / "scene.json").write_text(json.dumps(script))
+    r = asyncio.run(play(gift, dist, tmp_path / "screens", ("laptop", "phone")))
+    keep = PLAYER.parent / "var" / "screens" / "styles" / style
+    keep.mkdir(parents=True, exist_ok=True)
+    for shot in r.screenshots:
+        shutil.copy(shot, keep / shot.name)
+    assert r.findings == [], r.findings
+
+
+def test_a_look_the_player_doesnt_know_is_caught():
+    assert [i.rule for i in PT.style_issues("toon", {"applied": "low_poly", "outlines": 0}, "phone")] == ["style_not_applied"]
+    assert [i.rule for i in PT.style_issues("toon", {"applied": "toon", "outlines": 0}, "phone")] == ["no_outlines"]
+    assert PT.style_issues("pastel", {"applied": "pastel", "outlines": 0}, "phone") == []
