@@ -29,7 +29,7 @@ DESIGN_SCENE = SceneDesign.model_validate({
     "lines": [{"text": "one", "where": "carriage", "when": "after the camera"},
               {"text": "two", "where": "screen_bottom", "when": "after the tap"}],
     "beat": "warmth", "signature": True, "transition_out": "a wipe"})
-NEEDS = {"carriage": ("kit:env/train_interior@1", {"time": "night", "rain_on_window": True, "window_view": "passing_lights"}),
+NEEDS = {"carriage": ("kit:env/train_interior@2", {"time": "night", "rain_on_window": True, "window_view": "passing_lights"}),
          "snack": ("kit:prop/snack_packet@1", {"label": "murukku"}), "dust": ("kit:fx/dust_motes@1", {"density": "low"}),
          "camera": ("kit:cam/dolly@1", {})}
 LINES = {"scene1.line1": "one", "scene1.line2": "two"}

@@ -71,7 +71,7 @@ class SceneMatch(BaseModel):
 
 def find_kit_candidates(kind: str) -> list[KitComponent]:
     """Every usable kit component of this kind (the fallback when there is no search index)."""
-    return [c for c in kit.catalogue().values() if c.kind == kind and c.status in ("stable", "candidate")]
+    return [c for c in kit.catalogue().values() if c.kind == kind and kit.current(c)]
 
 
 def photo_components() -> list[KitComponent]:

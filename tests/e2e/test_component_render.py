@@ -78,7 +78,7 @@ ENV_ANCHORS = {"start": {"kind": "viewpoint"}, "table": {"kind": "surface", "siz
     pytest.param("kit:env/train_interior@1", marks=pytest.mark.xfail(strict=True, reason=(
         "a real kit flaw the test found: window.glass is declared a surface but is only fit for text (a prop on the "
         "glass isn't visible); kit versions are immutable, so it's for train_interior@2 to make it a point"))),
-    "kit:env/quiet_corridor@1", "kit:env/balcony@1", "kit:env/cliff_viewpoint@1"])
+    "kit:env/train_interior@2", "kit:env/quiet_corridor@1", "kit:env/balcony@1", "kit:env/cliff_viewpoint@1"])
 def test_hand_built_kit_environments_pass(tmp_path, dist, ref):
     from yaadein.core import kit
     anchors = {n: a.model_dump() for n, a in kit.catalogue()[ref].anchors.items()}
@@ -92,7 +92,7 @@ def test_broken_environments_are_named(tmp_path, dist, ref, rule):
     assert [f.rule for f in _run(tmp_path, dist, ref, "env", "place", anchors=ENV_ANCHORS).findings] == [rule]
 
 
-@pytest.mark.parametrize("ref", ["kit:fx/fireflies@1", "kit:fx/glow_grow@1", "kit:fx/petals@1", "kit:fx/dust_motes@1"])
+@pytest.mark.parametrize("ref", ["kit:fx/fireflies@1", "kit:fx/glow_grow@1", "kit:fx/petals@1", "kit:fx/petals@2", "kit:fx/dust_motes@1"])
 def test_kit_effects_pass(tmp_path, dist, ref):
     r = _run(tmp_path, dist, ref, "fx", "effect")
     assert r.findings == [], r.findings

@@ -14,7 +14,7 @@
     {
       "id": "train",
       "title": "Chennai Mail, 2019",
-      "environment": { "use": "kit:env/train_interior@1",
+      "environment": { "use": "kit:env/train_interior@2",
                        "params": { "time": "night", "rain_on_window": true, "window_view": "passing_lights" } },
       "props": [ { "id": "snack", "use": "kit:prop/snack_packet@1", "at": "seat_left.table", "params": { "label": "murukku" } } ],
       "effects": [ { "use": "kit:fx/dust_motes@1", "params": { "density": "low" } } ],
@@ -49,7 +49,7 @@
       "title": "Sunday mornings",
       "environment": { "use": "kit:env/balcony@1", "params": { "time": "morning", "plants": "jasmine" } },
       "props": [ { "id": "cups", "use": "kit:prop/coffee_tumblers@1", "at": "table.center", "params": { "steam": true } } ],
-      "effects": [ { "use": "kit:fx/petals@1", "params": { "kind": "jasmine", "density": "low" } } ],
+      "effects": [ { "use": "kit:fx/petals@2", "params": { "kind": "jasmine", "density": "low" } } ],
       "timeline": [
         { "at": "start",    "do": "camera", "use": "kit:cam/orbit@1", "around": "table", "degrees": 40, "seconds": 7 },
         { "at": "start+2s", "do": "show", "text": "balcony.line1", "style": "kit:text/handwritten@1", "on": "railing" },

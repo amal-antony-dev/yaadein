@@ -68,7 +68,7 @@ async def test_syncing_again_embeds_nothing(synced):
 
 
 @pytest.mark.parametrize("query, kind, expected", [
-    ("inside a night train carriage with seats and a window", "env", "kit:env/train_interior@1"),
+    ("inside a night train carriage with seats and a window", "env", "kit:env/train_interior@2"),
     ("a quiet hospital corridor with a bench", "env", "kit:env/quiet_corridor@1"),
     ("a small paper snack packet that opens", "prop", "kit:prop/snack_packet@1"),
     ("fireflies glowing in the dark", "fx", "kit:fx/fireflies@1"),
@@ -94,7 +94,8 @@ async def test_the_matcher_shows_retrieved_candidates_per_element(synced, monkey
     from test_builder_match import SCENE
     monkeypatch.setattr(R, "TOP_K", 2)
     shown = await M.candidates(SCENE, "low_poly")
-    assert "kit:env/train_interior@1" in [c.ref for c in shown["setting"]]
+    assert "kit:env/train_interior@2" in [c.ref for c in shown["setting"]]   # the newest stable version only
+    assert "kit:env/train_interior@1" not in [c.ref for c in shown["setting"]]
     assert len(shown["setting"]) <= 2 and shown["camera"] == M.find_kit_candidates("cam")
     _, user = M.prompt(SCENE, "low_poly", None, shown)
     assert all(c.ref in user for c in shown["setting"])

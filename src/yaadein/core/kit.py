@@ -45,6 +45,22 @@ def catalogue() -> dict[str, KitComponent]:
 catalogue.cache_clear = _kit.cache_clear     # type: ignore[attr-defined]  (components built by hand since start)
 
 
+def superseded(ref: str) -> bool:
+    """A kit component with a newer STABLE version (e.g. train_interior@1 once @2 is stable): new gifts get the newer
+    one, gifts that pinned the old one keep it. A newer candidate doesn't count: it isn't proven yet."""
+    cat = catalogue()
+    c = cat.get(ref)
+    if c is None or not str(c.version).isdigit():
+        return False
+    return any(o.id == c.id and o.status == "stable" and str(o.version).isdigit() and int(o.version) > int(c.version)
+               for o in cat.values())
+
+
+def current(c: KitComponent) -> bool:
+    """Offered to new gifts: stable or candidate, and not superseded."""
+    return c.status in ("stable", "candidate") and not superseded(c.ref)
+
+
 def use_gift_components(directory: Path | None) -> Token:
     """From now on (in this task and the tasks it starts), the catalogue includes this folder's gift components."""
     found = load_dir(directory) if directory is not None and directory.is_dir() else {}

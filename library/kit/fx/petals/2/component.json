@@ -1,0 +1,38 @@
+{
+  "id": "kit:fx/petals",
+  "version": 2,
+  "kind": "fx",
+  "description": "Petals drifting down gently.",
+  "params": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "enum": [
+          "jasmine",
+          "rose",
+          "sakura",
+          "generic"
+        ],
+        "default": "generic"
+      },
+      "density": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "low"
+      }
+    },
+    "additionalProperties": false
+  },
+  "anchors": {},
+  "footprint": null,
+  "animations": [],
+  "styles": [
+    "low_poly",
+    "toon",
+    "pastel"
+  ],
+  "status": "stable"
+}

@@ -172,7 +172,7 @@ def lines_manifest(lines: dict[str, str]) -> dict[str, Editable]:
 
 
 def theme_of(design: GiftDesign) -> Theme:
-    music = next((c for c in kit.catalogue().values() if c.kind == "music" and c.status == "stable"), None)
+    music = next((c for c in kit.catalogue().values() if c.kind == "music" and c.status == "stable" and kit.current(c)), None)
     t = design.theme
     return Theme(palette=t.palette, lighting=t.lighting, style=t.style, font=t.font,
                  music=Music(use=music.ref, volume=0.6) if music else None)
@@ -263,7 +263,7 @@ def _example() -> str:
 
 
 def prompt(index: int, design_scene: SceneDesign, needs: dict, lines: dict[str, str], theme: Theme, last: bool) -> tuple[str, str]:
-    by_kind = lambda kind: [c.ref for c in kit.catalogue().values() if c.kind == kind and c.status == "stable"]  # noqa: E731
+    by_kind = lambda kind: [c.ref for c in kit.catalogue().values() if c.kind == kind and c.status == "stable" and kit.current(c)]  # noqa: E731
     must = "\n".join(f"- {eid}: {ref}" + (f" with params {json.dumps(p)}" if p else " (choose its params)")
                      for eid, (ref, p) in needs.items())
     cards = [_card(ref) for ref in dict.fromkeys(r for r, _ in needs.values())]

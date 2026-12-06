@@ -139,7 +139,7 @@ class Index:
 
     async def build(self) -> int:
         from qdrant_client import QdrantClient, models as qm
-        rows = await db.fetch(Q.list_kit_index)
+        rows = [r for r in await db.fetch(Q.list_kit_index) if not kit.superseded(r["ref"])]   # newest stable only
         client = QdrantClient(":memory:")
         dim = len(rows[0]["dense"]) if rows else 384
         client.create_collection(COLLECTION, vectors_config={"dense": qm.VectorParams(size=dim, distance=qm.Distance.COSINE)},
