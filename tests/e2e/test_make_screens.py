@@ -5,6 +5,7 @@ skips photos, picks the device and vibe, sees three idea cards, chooses one, twe
 on to the finishing screens. Screenshots go to var/screens/make/. FICTIONAL data only."""
 
 import asyncio
+import json
 import threading
 import time
 from pathlib import Path
@@ -13,11 +14,13 @@ import pytest
 
 from conftest import TEST_DSN, _ensure_database
 from test_player_playthrough import PLAYER, _wait_port
+from yaadein.builder.verifier.component_test import sample_photo
 
 ROOT = Path(__file__).parents[2]
 PORT = 8767
 BASE = f"http://127.0.0.1:{PORT}"
 SCREENS = ROOT / "var" / "screens" / "make"
+PHOTO = ROOT / "var" / "test_photos" / "train-window-rain.jpg"   # public domain, no people (var/test_photos/SOURCES.md)
 
 pytestmark = pytest.mark.skipif(not (PLAYER / "node_modules").exists(), reason="player npm packages not installed")
 
@@ -44,6 +47,16 @@ def server(monkeypatch, tmp_path):
         return generator.fallback_plan(brief, slots)
     monkeypatch.setattr(generator, "make_plan", code_plan)
     monkeypatch.setattr(bus, "RETRY_BACKOFF", (0, 0, 0))
+
+    async def fake_vision(model, system, messages, schema, **kw):   # the photo reader: links the first told memory
+        import re
+        from yaadein.core.llm import LLMResult
+        first = re.search(r"^(\d+): ", messages[0]["content"], re.M)
+        return LLMResult(raw=json.dumps({"description": "Rain on a train window, green fields outside",
+                                         "caption": "Rain on the window", "memory": int(first[1]) if first else None}),
+                         seconds=0.1, tokens=50)
+    from yaadein.core import llm
+    monkeypatch.setattr(llm, "complete_json", fake_vision)
 
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="warning"))
     stop = threading.Event()
@@ -117,6 +130,16 @@ def test_a_sender_makes_a_gift_from_basics_to_an_accepted_idea(server):
                 else:
                     page.wait_for_timeout(200)
             elif view == "photos":
+                if not page.locator("#photoList .photo").count():     # one photo, its suggestion used with two taps
+                    page.set_input_files("#photoInput", str(PHOTO) if PHOTO.exists() else {
+                        "name": "p.jpg", "mimeType": "image/jpeg", "buffer": sample_photo((800, 600))})
+                    page.wait_for_selector(".chips.suggest button", timeout=15000)
+                    shot("photos-suggested")
+                    page.locator(".chips.suggest button", has_text="Use").click()
+                    assert page.input_value("#photoList input") == "Rain on the window"
+                    page.locator(".chips.suggest button", has_text="Is it").click()
+                    assert page.eval_on_selector("#photoList select", "s => s.value") not in ("", "other")
+                    page.wait_for_function("document.querySelectorAll('.chips.suggest button').length === 0")
                 shot("photos")
                 page.click("#photosDone")
                 page.wait_for_function("document.querySelector('#photos').hidden", timeout=10000)
@@ -146,6 +169,7 @@ def test_a_sender_makes_a_gift_from_basics_to_an_accepted_idea(server):
                 page.wait_for_timeout(200)
 
         assert "/finish" in page.url, f"stuck on {_visible(page)}"
+        assert "photos-suggested" in shots                                          # the photo step was really used
         page.wait_for_selector("#building:not([hidden])", timeout=10000)        # the build was queued
         shot("finish-building")
         page.goto(f"{BASE}/make")                                                   # the welcome page offers to resume

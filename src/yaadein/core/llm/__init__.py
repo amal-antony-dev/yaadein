@@ -126,7 +126,7 @@ async def complete_json(model: str, system: str, messages: list[dict], schema: t
                         temperature: float = 0.7, max_wait: float | None = None,
                         max_tokens: int = 2000) -> LLMResult:
     """One model call returning raw JSON text. messages: [{"role": "user"|"assistant", "content": str}]; a user
-    message may also carry "images": [PNG bytes] (vision models only).
+    message may also carry "images": [PNG or JPEG bytes] (vision models only).
     max_wait: how long to wait for rate-limit room (default settings.llm_max_wait; workers can wait longer).
     max_tokens: cap on the output (including any hidden reasoning); also what the limiter reserves for it."""
     t0 = time.monotonic()
@@ -167,10 +167,15 @@ async def complete_json(model: str, system: str, messages: list[dict], schema: t
     raise LLMError("unreachable")
 
 
+def image_mime(img: bytes) -> str:
+    """PNG renders (the judges) or JPEG photos (the photo reader)."""
+    return "image/jpeg" if img[:3] == b"\xff\xd8\xff" else "image/png"
+
+
 async def _call_gemini(model, system, messages, schema, temperature, max_tokens) -> tuple[str, int | None]:
     contents = [types.Content(role="model" if m["role"] == "assistant" else "user",
                               parts=[types.Part(text=m["content"]),
-                                     *(types.Part.from_bytes(data=img, mime_type="image/png") for img in m.get("images") or ())])
+                                     *(types.Part.from_bytes(data=img, mime_type=image_mime(img)) for img in m.get("images") or ())])
                 for m in messages]
     cfg = types.GenerateContentConfig(system_instruction=system, temperature=temperature,
                                       response_mime_type="application/json", response_schema=schema,
@@ -210,7 +215,7 @@ def _groq_message(m: dict) -> dict:
     if not m.get("images"):
         return {"role": m["role"], "content": m["content"]}
     return {"role": m["role"], "content": [{"type": "text", "text": m["content"]}, *(
-        {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(img).decode()}}
+        {"type": "image_url", "image_url": {"url": f"data:{image_mime(img)};base64," + base64.b64encode(img).decode()}}
         for img in m["images"])]}
 
 

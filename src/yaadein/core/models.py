@@ -12,6 +12,7 @@ from yaadein.core.config import settings
 
 ROLES = {   # role -> what it does
     "interviewer": "asks the sender about their memories (intake)",
+    "photo_reader": "looks at each photo the sender adds and suggests a caption and its memory (needs vision)",
     "concepts": "writes and refines the gift ideas",
     "concept_judge": "checks the ideas are faithful to what the sender said",
     "planner": "plans three different ideas",
@@ -29,6 +30,7 @@ def _defaults() -> dict[str, list[str]]:
     s = settings()
     return {
         "interviewer": [s.gemini_model],
+        "photo_reader": [s.gemini_model],
         "concepts": [s.concept_model],
         "concept_judge": [s.judge_model or s.concept_model],
         "planner": [s.planner_model or s.concept_model],

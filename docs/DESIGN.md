@@ -152,13 +152,19 @@ State machine: `basics → interview ⟲ → checkpoint → photos + captions �
 - **Coverage:** rich details (specific or emotional, never from a tap) in 2 topics, 3 topics touched, required
   topics done. Then the **checkpoint**: "share more" (2 more topics) or "see ideas", offered only at a topic
   boundary.
-- **Photos** come after the interview: up to 15 (zero is fine), each captioned or linked to a told memory.
-  Vision-based suggestions are planned.
+- **Photos** come after the interview: up to 15 (zero is fine), each captioned or linked to a told memory. JPEG,
+  PNG, WebP, and HEIC (iPhone) when `pillow-heif` is installed (otherwise a HEIC file gets a clear message).
+- **The photo reader** (M5 slice 2, `intake/vision.py`, role `photo_reader`): after each upload, in the background,
+  a vision model looks at the 512 px thumbnail and suggests a caption, the told memory it belongs to, and what it
+  shows. Code checks the reply (lengths, plain text, no names, a real memory number; one repair), and a failure
+  just means no suggestion. The sender sees the caption and memory as chips and taps to use them: nothing is used
+  until they do. The description goes into the brief marked "seen by a model, not the sender's words", and the
+  idea models are told it is not a memory. Switch: `photo_suggestions`.
 - **Code-enforced rules:** allowed moves, no "we/us" words, one question, no near-duplicate questions; a broken
   rule is regenerated with a correction (up to 3 attempts), then a safe move is forced.
 - **Concurrency:** an action locks the gift without waiting; a model call never holds a database connection (a
   busy lease covers it); answers name the prompt they answer; idempotency keys make retries safe.
-- Planned: voice answers, vision suggestions for photos, HEIC photos.
+- Planned: voice answers.
 
 ### 4.2 Concepts and feasibility (built)
 State machine: `target → vibe → generating → presenting ⟲ → refining ⟲ → accepted`.
@@ -383,7 +389,7 @@ model wrote.
 - **Found while building it** (and fixed in the player, for every gift): props sharing a surface stood in one spot;
   they are now spread side by side across the camera's line of sight. A prop asked to play two animations at once
   showed only the last (now a validator rule).
-- Not yet: photo-aware interview suggestions and HEIC (slice 2); no real photo has gone through a real model.
+- Slice 2 (the photo reader in the interview, HEIC) is in §4.1. No real photo has gone through a real model yet.
 
 ### 4.4 Verifier (built: the play-through, M3a; the inspector, M3b)
 | Check | How |
@@ -514,13 +520,13 @@ golden gifts.
 
 | # | Milestone | Status |
 |---|---|---|
-| **Intake** | state machine, topic sets, photos + captions, concurrency safety, tests | **built** (voice, photo vision, HEIC planned) |
+| **Intake** | state machine, topic sets, photos + captions, concurrency safety, tests | **built**; photo reader and HEIC in M5 (voice planned) |
 | **Concepts** | target, vibe, plan strategy, feasibility checks, judge, refinement, accept → build job | **built** (own-idea input, cross-gift variety planned) |
 | **Harness loops 2–3** | `harness_events`, health report, intake eval runner, practice/held-out personas, noise baseline, change protocol | **built**; the final evals wait for the end of the build |
 | **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | **built**, except the phone probe run (laptop: 57–60 fps everywhere; `docs/research/probes.md`) |
 | **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | **built** (M3a; M3b: the Author for props, effects and environments). Results: `docs/reports/2026-12-02-builder.md` |
 | **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | **built** (§4.3.1); retrieval learning and the visual fit check behind switches. 10 Author-made components approved into the kit |
-| **M5** | (1) photos in gifts, (2) photo-aware interview + HEIC, (3) styles, (4) variety and polish; languages when models allow | **in progress**: slice 1 built (§4.3.3) |
+| **M5** | (1) photos in gifts, (2) photo-aware interview + HEIC, (3) styles, (4) variety and polish; languages when models allow | **in progress**: slices 1 (§4.3.3) and 2 (§4.1, the photo reader) built |
 | **M6** | Private beta (paid models): real senders, operator review of every gift | later |
 
 **Later: fine-tuning the Author (agreed 2026-11-29).** The Author's step decides the final quality most. In order:

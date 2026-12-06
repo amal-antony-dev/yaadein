@@ -218,11 +218,40 @@ function renderPhotos() {
     caption.addEventListener("change", save);
     const remove = el("button", { type: "button", class: "link", onclick: () =>
       api(`/uploads/${p.id}`, { method: "DELETE" }).catch((err) => say("photosError", err.message)) }, "Remove");
+    const hints = el("div", { class: "chips suggest", id: `suggest-${p.id}` });
+    fillSuggestion(hints, p, caption, select, save);
     return el("div", { class: "photo" }, el("img", { src: p.thumb_url, alt: p.caption || "Your photo" }),
-              el("div", {}, select, caption, remove));
+              el("div", {}, select, caption, hints, remove));
   }));
   $("photoCount").textContent = String(photos.size);
   $("addPhotos").disabled = photos.size >= 15;
+}
+
+// what the photo reader suggests: chips the sender taps to use (nothing is used until they do)
+function fillSuggestion(box, p, caption, select, save) {
+  const s = p.suggestion;
+  const chips = [];
+  const used = (chip) => { chip.remove(); if (!box.querySelector("button")) box.replaceChildren(); };   // only that one
+  if (s && s.caption && !caption.value.trim()) {
+    const chip = el("button", { type: "button", onclick: () => { caption.value = s.caption; save(); used(chip); } },
+                    `Use “${s.caption}”`);
+    chips.push(chip);
+  }
+  if (s && s.memory_seq != null && s.memory_label && !select.value) {
+    const chip = el("button", { type: "button", onclick: () => { select.value = String(s.memory_seq); save(); used(chip); } },
+                    `Is it: ${s.memory_label}?`);
+    chips.push(chip);
+  }
+  box.replaceChildren(...(chips.length ? [el("small", {}, "Suggested from the photo:"), ...chips] : []));
+}
+
+function showSuggestion(id) {   // a suggestion arrived: refresh only that photo's chips (keeps what's being typed)
+  const p = photos.get(id), box = $(`suggest-${id}`);
+  if (!p || !box) return;
+  const card = box.parentElement;
+  fillSuggestion(box, p, card.querySelector("input"), card.querySelector("select"), () => {
+    card.querySelector("input").dispatchEvent(new Event("change"));
+  });
 }
 
 $("addPhotos").addEventListener("click", () => $("photoInput").click());
@@ -368,6 +397,7 @@ function listen(after) {
   on("photos.prompt", (d) => { typing(false); showPhotos(d); });
   on("photo.added", (d) => { photos.set(d.photo.id, d.photo); renderPhotos(); });
   on("photo.removed", (d) => { photos.delete(d.photo_id); renderPhotos(); });
+  on("photo.suggested", (d) => { const p = photos.get(d.photo_id); if (p) { p.suggestion = d.suggestion; showSuggestion(d.photo_id); } });
   on("photo.captioned", (d) => {
     const p = photos.get(d.photo_id);
     if (p) { p.caption = d.caption; p.linked_answer_seq = d.linked_answer_seq; }

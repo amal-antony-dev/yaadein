@@ -26,7 +26,8 @@ generator: |
   - An answer marked "(tapped option)" is only a vague category: don't build a scene on it alone.
   - Respect anything the sender asked to leave out, and the tone of the occasion (an apology is gentle and sincere,
     not a celebration; a parent's birthday is warm and respectful).
-  - Photos are optional: if there are none, the gift must work fully without them.
+  - Photos are optional: if there are none, the gift must work fully without them. A photo's "[what it shows ...]"
+    note says what is visible, to help place it; it is not a memory: never present it as something that happened.
 
   LANGUAGE:
   - title, logline, what_happens, interaction: in $language, simple words, so the sender can read the card.

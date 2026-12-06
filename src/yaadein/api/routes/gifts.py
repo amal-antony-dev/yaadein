@@ -38,6 +38,7 @@ from yaadein.core.published import SAFE_MEDIA
 from yaadein.core.schemas.actions import CONCEPT_ACTIONS, PUBLISH_ACTIONS, ActionIn
 from yaadein.deployer import service as publishing
 from yaadein.intake import photos as photo_proc
+from yaadein.intake import vision
 from yaadein.intake import service as intake
 from yaadein.intake.machine import IntakeState
 
@@ -74,7 +75,7 @@ async def snapshot(gift_id: UUID = Depends(require_sender)):
         "pending": state.pending.__dict__ if state.pending else None,
         "conversation": [{"seq": a["seq"], "question": a["question"], "answer": a["answer"],
                           "tapped": a["tapped"], "skipped": a["skipped"], "slot": a["slot"]} for a in answers],
-        "photos": [_photo_json(gift_id, p, seq_of) for p in photos],
+        "photos": [_photo_json(gift_id, p, seq_of, _memories(photos_prompt)) for p in photos],
         "photos_prompt": photos_prompt,
         "concepts": concept_stage,
         "build": {"status": build["status"], "step": build["step"],
@@ -117,7 +118,8 @@ async def upload(file: UploadFile = File(...), gift_id: UUID = Depends(require_s
         raise HTTPException(status_code=422, detail=str(e)) from None
     async with db.acquire() as conn, conn.transaction():
         gift = await conn.fetchrow(Q.load_gift_for_update, gift_id)
-        if IntakeState.from_json(gift["machine"]).phase not in ("photos", "avoid"):
+        state = IntakeState.from_json(gift["machine"])
+        if state.phase not in ("photos", "avoid"):
             raise HTTPException(status_code=409, detail="Photos can be added after the interview.")
         if await conn.fetchval(Q.count_photos, gift_id) >= intake.MAX_PHOTOS:
             raise HTTPException(status_code=409, detail=f"You can add up to {intake.MAX_PHOTOS} photos.")
@@ -129,6 +131,10 @@ async def upload(file: UploadFile = File(...), gift_id: UUID = Depends(require_s
                                   processed.width, processed.height, processed.taken_at)
         photo = _photo_json(gift_id, row, {})
         await add_event(conn, gift_id, E.PHOTO_ADDED, {"photo": photo})
+        memories = _memories(intake.photos_prompt(gift, await intake.load_snapshot(conn, gift, state)))
+    if settings().photo_suggestions:   # after the commit, in the background: the upload never waits for a model
+        vision.start(gift_id, row["id"], memories,
+                     [gift[k] for k in ("sender_name", "recipient_name", "nickname") if gift[k]])
     return photo
 
 
@@ -205,11 +211,17 @@ async def _concept_snapshot(conn, gift) -> dict:
                      "accepted": t["accepted"]}}
 
 
-def _photo_json(gift_id: UUID, p, seq_of: dict) -> dict:
+def _photo_json(gift_id: UUID, p, seq_of: dict, memories: dict[int, str] | None = None) -> dict:
     return {"id": str(p["id"]), "caption": p["caption"], "linked_answer_seq": seq_of.get(p["linked_answer_id"]),
             "width": p["width"], "height": p["height"],
             "taken_at": p["taken_at"].isoformat() if p["taken_at"] else None,
-            "thumb_url": f"/gifts/{gift_id}/uploads/{p['id']}/thumb"}
+            "thumb_url": f"/gifts/{gift_id}/uploads/{p['id']}/thumb",
+            **vision.public(p["suggestion"], memories or {})}
+
+
+def _memories(prompt: dict | None) -> dict[int, str]:
+    """The told memories photos can be linked to: seq -> label (from the photo step's prompt)."""
+    return {m["seq"]: m["label"] for m in (prompt or {}).get("memories", [])}
 
 
 def _json(data) -> str:

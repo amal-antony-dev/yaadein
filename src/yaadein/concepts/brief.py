@@ -27,7 +27,7 @@ class Brief:
 def build_brief(basics: dict, answers: list[dict], facts: list[dict], photos: list[dict] = (),
                 gift_id: UUID | None = None) -> Brief:
     """answers: {seq, slot, question, answer, tapped, skipped}; facts: {slot, specific, emotional, answer_seq};
-    photos: {id, caption, linked_answer_seq, taken_at}."""
+    photos: {id, caption, linked_answer_seq, taken_at, description (the photo reader's, optional)}."""
     b = Brief(gift_id=gift_id, basics=basics, text="")
     lines = [f"Sender: {basics['sender_name']}. Recipient: {basics['recipient_name']} "
              f"(the sender calls them \"{basics['nickname']}\"). Relationship: {basics['relationship']}. "
@@ -56,7 +56,9 @@ def build_brief(basics: dict, answers: list[dict], facts: list[dict], photos: li
             memory = f" / memory [{p['linked_answer_seq']}]" if p.get("linked_answer_seq") is not None else ""
             taken = p.get("taken_at")
             lines.append(f"{label}: {p.get('caption') or '(no caption)'}{memory}"
-                         + (f", taken {taken:%B %Y}" if isinstance(taken, datetime) else ""))
+                         + (f", taken {taken:%B %Y}" if isinstance(taken, datetime) else "")
+                         + (f" [what it shows, seen by a model, not the sender's words: {p['description']}]"
+                            if p.get("description") else ""))
     else:
         lines += ["", "No photos: the gift must work fully without them."]
 
@@ -75,5 +77,6 @@ async def load_brief(conn: asyncpg.Connection, gift_id: UUID) -> Brief:
     facts = [{"slot": f["slot"], "specific": f["specific"], "emotional": f["emotional"],
               "answer_seq": seq_of.get(f["answer_id"])} for f in await conn.fetch(Q.list_facts, gift_id)]
     photos = [{"id": p["id"], "caption": p["caption"], "linked_answer_seq": seq_of.get(p["linked_answer_id"]),
-               "taken_at": p["taken_at"]} for p in await conn.fetch(Q.list_photos, gift_id)]
+               "taken_at": p["taken_at"], "description": (p["suggestion"] or {}).get("description")}
+              for p in await conn.fetch(Q.list_photos, gift_id)]
     return build_brief(basics, answers, facts, photos, gift_id=gift_id)

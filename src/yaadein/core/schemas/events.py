@@ -6,6 +6,7 @@ PHOTOS_PROMPT = "photos.prompt"  # {text, max, memories: [{seq, label}]}
 PHOTO_ADDED = "photo.added"      # {photo}
 PHOTO_REMOVED = "photo.removed"  # {photo_id}
 PHOTO_CAPTIONED = "photo.captioned"  # {photo_id, caption, linked_answer_seq}
+PHOTO_SUGGESTED = "photo.suggested"  # {photo_id, suggestion: {caption, memory_seq, memory_label} or null}
 INTAKE_DONE = "intake.done"      # {}
 ERROR = "error"                  # {message}
 

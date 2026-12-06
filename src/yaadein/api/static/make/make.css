@@ -44,6 +44,9 @@
 .photo select { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1.5px solid var(--line);
                 background: var(--card); margin-bottom: 8px; }
 .photo .link { min-height: 36px; font-size: .9rem; }
+.chips.suggest { margin: 0 0 6px; align-items: center; }
+.chips.suggest small { color: var(--soft); width: 100%; }
+.chips.suggest button { min-height: 36px; font-size: .88rem; border-style: dashed; text-align: left; }
 
 /* big choices (device, vibe) */
 .options { display: grid; gap: 12px; }

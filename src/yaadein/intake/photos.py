@@ -1,4 +1,5 @@
-"""Photo processing: fix rotation, read the date, remove ALL metadata (phone photos carry GPS), resize.
+"""Photo processing: fix rotation, read the date, remove ALL metadata (phone photos carry GPS), resize. JPEG, PNG,
+WebP, and HEIC (iPhone) when pillow-heif is installed.
 
 The stored copy never contains the original metadata, so a published gift can't leak where a photo was taken.
 """
@@ -8,6 +9,13 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+try:                       # iPhone photos (HEIC/HEIF): read through pillow-heif when it's installed
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+    HEIC = True
+except ImportError:        # without it, a HEIC file gets a clear message (below) instead of "can't read"
+    HEIC = False
 
 MAX_BYTES = 15 * 1024 * 1024
 MAX_SIDE = 2048      # stored copy
@@ -51,9 +59,17 @@ def process(data: bytes) -> ProcessedPhoto:
         img = Image.open(io.BytesIO(data))
         img.load()
     except (UnidentifiedImageError, OSError):
-        raise PhotoError("That file isn't a photo we can read (use JPEG, PNG or WebP).") from None
+        if not HEIC and _is_heic(data):
+            raise PhotoError("iPhone photos (HEIC) can't be read here yet: please choose it as a JPEG "
+                             "(on the iPhone: Settings > Camera > Formats > Most Compatible).") from None
+        raise PhotoError("That file isn't a photo we can read (use JPEG, PNG, WebP or HEIC).") from None
     taken = _taken_at(img)
     img = ImageOps.exif_transpose(img).convert("RGB")
     full = _jpeg(img, MAX_SIDE)
     w, h = Image.open(io.BytesIO(full)).size
     return ProcessedPhoto(image=full, thumb=_jpeg(img, THUMB_SIDE), width=w, height=h, taken_at=taken)
+
+
+def _is_heic(data: bytes) -> bool:
+    """An ISO media file whose brand is HEIC/HEIF ("ftypheic", "ftypmif1" ...)."""
+    return data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1")

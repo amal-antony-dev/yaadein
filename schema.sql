@@ -658,6 +658,7 @@ CREATE TABLE public.uploads (
     linked_answer_id bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
+    suggestion jsonb,
     CONSTRAINT uploads_kind_check CHECK ((kind = ANY (ARRAY['photo'::text, 'voice'::text])))
 );
 
