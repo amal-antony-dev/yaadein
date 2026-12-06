@@ -114,3 +114,37 @@ def test_a_slightly_missed_tap_still_counts(player_url):
         page.mouse.click(pos["x"] + 25, pos["y"] + 10)
         page.wait_for_function("window.__yaadein.events.includes('tap:snack')", timeout=5000)
         browser.close()
+
+
+def test_a_transition_covers_the_change_and_uncovers_the_new_scene(player_url):
+    """M5 slice 4: the loading screen goes once the first scene is ready; Continue covers the old scene, the scene
+    changes while covered, the cover lifts once the new scene is ready, and Continue is hidden meanwhile."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.goto(f"{player_url}/?quality=low")
+        page.wait_for_function("window.__yaadein.events.includes('camera_done')", timeout=20000)
+        assert not page.query_selector("[data-testid=loading]")
+        pos = page.evaluate("window.__yaadein.propScreen('snack')")
+        page.mouse.click(pos["x"], pos["y"])
+        page.click("[data-testid=continue]", timeout=30000)
+        page.wait_for_selector("[data-testid=transition].veil-in", timeout=2000)
+        assert page.evaluate("window.__yaadein.scene") == "train"           # still the old scene while covering
+        assert not page.query_selector("[data-testid=continue]")
+        page.wait_for_function("window.__yaadein.scene === 'hospital'", timeout=3000)
+        page.wait_for_selector("[data-testid=transition]", state="detached", timeout=10000)
+        browser.close()
+
+
+def test_watch_again_starts_from_the_first_scene(player_url):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.goto(f"{player_url}/?quality=low&scene=varkala")
+        page.click("[data-testid=continue]", timeout=40000)
+        page.click("[data-testid=again]", timeout=15000)
+        page.wait_for_function("window.__yaadein.scene === 'train'", timeout=5000)
+        page.wait_for_selector('[data-testid="hint-snack"]', timeout=20000)
+        browser.close()

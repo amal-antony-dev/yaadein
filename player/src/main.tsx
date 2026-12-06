@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Fallback2D } from "./runtime/Fallback2D";
 import { Gate, type Content, type GiftConfig } from "./runtime/Gate";
+import { Loading } from "./runtime/Loading";
 import { localMedia } from "./runtime/photos";
 import { Player } from "./runtime/Player";
 import { detectQuality, webglAvailable } from "./runtime/quality";
@@ -27,7 +28,8 @@ function Gift({ script, manifest, media }: { script: Script; manifest: Manifest;
 function Published({ c }: { c: Content }) {
   const [media, setMedia] = useState<Record<string, string> | null>(null);
   useEffect(() => { localMedia(c.media ?? {}).then(setMedia, () => setMedia({})); }, [c]);
-  return media ? <Gift script={c.scene} manifest={c.manifest} media={media} /> : null;
+  const [background, accent] = c.scene.theme.palette;
+  return media ? <Gift script={c.scene} manifest={c.manifest} media={media} /> : <Loading color={accent} background={background} />;
 }
 
 const failed = <div className="error">This gift couldn't be opened right now. Please try again in a moment.</div>;

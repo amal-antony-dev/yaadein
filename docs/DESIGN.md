@@ -420,6 +420,28 @@ laid over the picture (CSS, under the texts).
   Caveat, so "serif_soft" or "rounded" vary by device. Bundling two or three more open-licence fonts would fix that
   (a download, so it needs a yes).
 
+#### 4.3.5 Variety and polish (built, M5 slice 4: 2026-12-06)
+- **Variety across gifts** (`builder/variety.py`): the Director's design prompt shows how the last 6 finished gifts
+  looked (style, light, font, background colour: theme settings only, never anyone's content) and asks for a
+  different look unless the memories call for one of them. Code rule `look_repeated`: the same style AND light as
+  two or more of them, or as one with nearly the same background. It is asked **once**; a second design with the same
+  look stands (a build never fails for variety); both outcomes are harness signals (`look_repeated`: asked, kept,
+  changed). After packaging, the advisory checks: kit components nearly the same set as a recent gift
+  (`similar_gift`, from M3) and every scene (3+) moving the camera the same way (`same_camera`).
+- **Transitions:** a transition now covers the old scene, the scene changes behind it, and it uncovers once the new
+  scene is ready (its anchors registered). Before, the cover peaked halfway and the old scene came back before a
+  hard cut. Continue is hidden while a transition runs.
+- **Loading:** three soft dots in the gift's colours while the first scene loads, and while a published gift's
+  photos are fetched after the lock (was an empty screen).
+- **Ending:** "Watch again" under the letter starts from the first scene.
+- **Kit versions:** a newer *stable* version supersedes the old one for new gifts (search index, the matcher's
+  fallback list, the script's text and transition lists: `kit.current`); gifts that pinned the old one keep it. A
+  newer candidate supersedes nothing. The curator's pruning already proposes deprecating superseded versions.
+- **Kit fixes:** `env/train_interior@2` (the window glass is a point, for a text or rain; a prop placed on it was never
+  visible) and `fx/petals@2` (on a phone, @1 left about ten tiny petals in a wide box, mostly outside the narrow
+  upright view; @2 fits the box to the view and keeps a floor of slightly larger petals, still one draw call). The
+  hand-built gift uses both.
+
 ### 4.4 Verifier (built: the play-through, M3a; the inspector, M3b)
 | Check | How |
 |---|---|
@@ -555,7 +577,7 @@ golden gifts.
 | **M0** | Gift Player + seed scene kit + **one hand-built gift** ("The Chennai Mail Promise", photo-free) from a hand-written scene description; recipient API (server-side lock, reveal time, content gating); publish job; edit link for texts; capability probes on a real phone and laptop | **built**, except the phone probe run (laptop: 57–60 fps everywhere; `docs/research/probes.md`) |
 | **M3** | Builder: M3a (Director, orchestrator, verifier, safety), then M3b (Author, sandbox component tests, Editor, inspector); §4.3 | **built** (M3a; M3b: the Author for props, effects and environments). Results: `docs/reports/2026-12-02-builder.md` |
 | **M4** | Kit growth and search: Qdrant matching, curator, asset sourcer, promotion, pinning, pruning | **built** (§4.3.1); retrieval learning and the visual fit check behind switches. 10 Author-made components approved into the kit |
-| **M5** | (1) photos in gifts, (2) photo-aware interview + HEIC, (3) styles, (4) variety and polish; languages when models allow | **in progress**: slices 1 (§4.3.3), 2 (§4.1, the photo reader) and 3 (§4.3.4, styles) built |
+| **M5** | (1) photos in gifts, (2) photo-aware interview + HEIC, (3) styles, (4) variety and polish; languages when models allow | **built** (2026-12-06): photos (§4.3.3), the photo reader (§4.1), styles (§4.3.4), variety and polish (§4.3.5). Languages and voice wait |
 | **M6** | Private beta (paid models): real senders, operator review of every gift | later |
 
 **Later: fine-tuning the Author (agreed 2026-11-29).** The Author's step decides the final quality most. In order:

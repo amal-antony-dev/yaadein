@@ -41,3 +41,10 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
 
 -- name: list_build_steps
 SELECT * FROM build_steps WHERE build_id = $1 ORDER BY id;
+
+-- name: recent_looks
+-- the looks of the most recent finished gifts of OTHER senders' gifts too (style, lighting, font, palette): no personal
+-- content, only theme settings; the design step steers away from repeating them (builder/variety.py)
+SELECT state->'design'->'theme' AS theme FROM builds
+WHERE status = 'ready' AND gift_id <> $1 AND state->'design'->'theme' IS NOT NULL
+ORDER BY updated_at DESC LIMIT $2;

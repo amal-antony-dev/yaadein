@@ -60,6 +60,8 @@ design_user: |
 
   The gift will be opened on: $target. The sender's chosen vibe: $vibe.
 
+  $variety
+
   Design the gift now: theme, pacing (one line), the $scenes scenes, and what the closing letter should carry.
 
 photos_some: |-

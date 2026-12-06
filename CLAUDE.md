@@ -19,10 +19,10 @@ The user hand-made an interactive 3D website for an important person's birthday,
 - **Hosting:** one platform deployment; each gift is published as files plus a DB record, not a deployment per gift. The **lock is checked on the server.**
 
 ## Next step
-M0–M4 and the sender app are built. **M5 is in progress** (agreed 2026-12-05), in four slices with a pause after
-each to show the user: (1) photos in gifts — **built**, DESIGN.md §4.3.3; (2) photo-aware interview (vision
-suggestions for captions and memories) + HEIC — **built** (HEIC needs `uv add pillow-heif`, not yet installed); (3) styles — **built**, §4.3.4; (4) variety and polish (the user said 2026-12-06: do 3, 4 and the two kit fixes without pausing; no evals). Then the final evals (paused
-until the end of the build; method in the report's §7). Part 5 (platform) only if the user plans a release.
+M0–M5 and the sender app are built. M5 (2026-12-05/06): photos in gifts (DESIGN.md §4.3.3), the photo reader +
+HEIC (§4.1; HEIC needs `uv add pillow-heif`, not yet installed), five styles (§4.3.4), variety and polish plus the
+two kit fixes (§4.3.5). Next: the final evals, only when the user asks (method in the report's §7). Part 5
+(platform) only if the user plans a release.
 
 ## Working with this user
 - Discuss and get a yes before large builds. They like being asked first.

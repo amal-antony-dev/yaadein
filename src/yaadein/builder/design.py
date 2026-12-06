@@ -16,12 +16,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from yaadein.builder import director
+from yaadein.builder import director, variety
 from yaadein.builder.orchestrator import BuildFailed, StepContext, StepFailed
 from yaadein.builder.state import Issue, SceneState
 from yaadein.concepts.brief import Brief, load_brief
 from yaadein.concepts.schemas import Concept
-from yaadein.core import styles
+from yaadein.core import harness, styles
 from yaadein.core.db import pool as db
 from yaadein.core.db.repo import Q
 
@@ -211,21 +211,37 @@ def design_issues(design: GiftDesign, concept: Concept, photos: set[str] = froze
 
 # ---- the step -----------------------------------------------------------------------------------------------------
 
-def prompt(brief: Brief, concept: Concept, target: str, vibe: str | None) -> tuple[str, str]:
+def prompt(brief: Brief, concept: Concept, target: str, vibe: str | None,
+           recent: list[variety.Look] | None = None) -> tuple[str, str]:
     system = P.render("design_system", photos=P.render("photos_some" if brief.photos else "photos_none"),
                       styles=styles.menu())
     user = P.render("design_user", brief=brief.text, concept=json.dumps(concept.model_dump(), ensure_ascii=False, indent=1),
                     target="phones and laptops" if target == "both" else "laptops only",
-                    vibe=vibe or "let the memories decide", scenes=len(concept.scenes))
+                    vibe=vibe or "let the memories decide", scenes=len(concept.scenes),
+                    variety=variety.describe(recent or []).replace("\n", "\n  "))
     return system, user
 
 
-async def design_gift(ctx: StepContext, brief: Brief, concept: Concept, target: str, vibe: str | None) -> GiftDesign:
-    """The Director's design, checked and repaired; the fallback model gets a turn if the first can't get it right."""
-    system, user = prompt(brief, concept, target, vibe)
+async def design_gift(ctx: StepContext, brief: Brief, concept: Concept, target: str, vibe: str | None,
+                      recent: list[variety.Look] | None = None) -> GiftDesign:
+    """The Director's design, checked and repaired; the fallback model gets a turn if the first can't get it right.
+    A look that repeats recent gifts is pointed out once (variety.py); a second time it stands."""
+    system, user = prompt(brief, concept, target, vibe, recent)
+    stage = {"look": "unasked"}           # unasked -> asked -> settled
+
+    def check(d: GiftDesign) -> list[Issue]:
+        found = design_issues(d, concept, set(brief.photos))
+        repeated = variety.look_issues(d.theme.style, d.theme.lighting, d.theme.palette, recent or [])
+        if stage["look"] == "unasked" and repeated:
+            stage["look"] = "asked"
+            harness.record("builder", "look_repeated", rule="asked")
+            found += repeated
+        elif stage["look"] == "asked":
+            stage["look"] = "settled"
+            harness.record("builder", "look_repeated", rule="kept" if repeated else "changed")
+        return found
     try:
-        return await director.ask(ctx, "design", "", system, user, GiftDesign,
-                                  lambda d: design_issues(d, concept, set(brief.photos)), MAX_TOKENS, temperature=0.8)
+        return await director.ask(ctx, "design", "", system, user, GiftDesign, check, MAX_TOKENS, temperature=0.8)
     except StepFailed as e:
         raise BuildFailed(f"design: no valid design after repairs ({e})") from None
 
@@ -242,6 +258,7 @@ async def step(ctx: StepContext) -> None:
     except ValidationError as e:   # retrying can't fix stored data: fail clearly at once
         raise BuildFailed(f"design: the accepted concept doesn't match its schema ({e.error_count()} errors)") from None
     machine = gift["concepts_machine"] or {}
-    design = await design_gift(ctx, brief, concept, machine.get("target") or "both", machine.get("vibe"))
+    design = await design_gift(ctx, brief, concept, machine.get("target") or "both", machine.get("vibe"),
+                               await variety.recent_looks(ctx.state.gift_id))
     ctx.state.design = design.model_dump(exclude={"scenes"})
     ctx.state.scenes = [SceneState(index=i, design=s.model_dump()) for i, s in enumerate(design.scenes)]

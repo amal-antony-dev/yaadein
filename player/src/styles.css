@@ -22,15 +22,11 @@ body { -webkit-font-smoothing: antialiased; }
   font: 600 15px system-ui, sans-serif; color: #111; background: #fff; border: 0; border-radius: 999px;
   padding: 12px 28px; box-shadow: 0 6px 24px rgba(0,0,0,.25); cursor: pointer; animation: appear 600ms ease both; }
 
-.transition { position: fixed; inset: 0; pointer-events: none; }
-.transition-fade { background: var(--to); animation: fade 900ms ease both; }
-.transition-window_wipe { background: linear-gradient(90deg, transparent 0%, var(--to) 30%, var(--to) 70%, transparent 100%);
-  background-size: 300% 100%; animation: wipe 900ms ease-in-out both; }
-@keyframes fade { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes wipe { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+.transition { position: fixed; inset: 0; pointer-events: none; background: var(--to); z-index: 4;
+  animation-timing-function: ease-in-out; animation-fill-mode: both; }
 
-.ending { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.35);
-  animation: appear 1.2s ease both; overflow: auto; }
+.ending { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(0,0,0,.35); animation: appear 1.2s ease both; overflow: auto; }
 
 .fallback { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 32px; gap: 8px; }
 .fallback-photo { margin: 0 auto; max-width: min(80vw, 360px); }
@@ -93,3 +89,29 @@ body { -webkit-font-smoothing: antialiased; }
 .style-watercolour .text-letter, .style-paper_cut .text-letter { border-radius: 2px; }
 .style-watercolour .text-letter { background: #fbf5ea radial-gradient(ellipse at 30% 20%, rgba(160, 120, 90, .08), transparent 60%); }
 .style-toon .continue, .style-paper_cut .continue { border: 2px solid #1b1410; box-shadow: 3px 4px 0 rgba(0, 0, 0, .35); }
+
+/* Transitions (Player.tsx): cover the old scene, change it behind, uncover the new one once it is ready. */
+.transition.veil-in { animation-duration: 500ms; }
+.transition.veil-hold { opacity: 1; animation: none; clip-path: none; background-position: 0 0; }
+.transition.veil-out { animation-duration: 700ms; }
+.transition-fade.veil-in { animation-name: veil-fade-in; }
+.transition-fade.veil-out { animation-name: veil-fade-out; }
+.transition-window_wipe.veil-in { animation-name: veil-wipe-in; }
+.transition-window_wipe.veil-out { animation-name: veil-wipe-out; }
+@keyframes veil-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes veil-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes veil-wipe-in { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes veil-wipe-out { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
+
+/* Loading */
+.loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: #0d1224; transition: opacity .4s; z-index: 5; }
+.loading span { width: 10px; height: 10px; border-radius: 50%; background: var(--dot); opacity: .3;
+  animation: loading-dot 1.2s ease-in-out infinite; }
+.loading span:nth-child(2) { animation-delay: .2s; } .loading span:nth-child(3) { animation-delay: .4s; }
+@keyframes loading-dot { 50% { opacity: 1; transform: translateY(-4px); } }
+
+/* The ending: watch it again */
+.again { margin-top: 18px; font: 600 14px system-ui, sans-serif; color: inherit; background: rgba(0,0,0,.3);
+  border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 10px 22px; cursor: pointer;
+  animation: appear 900ms 1.2s ease both; }
