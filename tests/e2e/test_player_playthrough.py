@@ -96,6 +96,10 @@ def test_the_gift_plays_start_to_finish(player_url, viewport):
         page.click(".credits-toggle")
         credits = page.inner_text("[data-testid=credits]")
         assert "Poly Pizza" in credits and "Gymnopédie" in credits and "Caveat" in credits, credits
+        assert "Lora" in credits, credits                                   # the bundled theme font (serif_soft)
+        # the theme font really loaded from the gift, not a device fallback
+        assert page.evaluate("document.fonts.check('16px \"Yaadein Lora\"') && [...document.fonts]"
+                             ".some(f => f.family.includes('Yaadein Lora') && f.status === 'loaded')")
         browser.close()
     assert not outside, f"requests to other hosts: {outside}"
     assert not [e for e in errors if "WebGL" not in e and "GPU stall" not in e], errors

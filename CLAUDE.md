@@ -20,7 +20,7 @@ The user hand-made an interactive 3D website for an important person's birthday,
 
 ## Next step
 M0–M5 and the sender app are built. M5 (2026-12-05/06): photos in gifts (DESIGN.md §4.3.3), the photo reader +
-HEIC (§4.1; HEIC needs `uv add pillow-heif`, not yet installed), five styles (§4.3.4), variety and polish plus the
+HEIC (§4.1; pillow-heif installed 2026-12-06), five styles (§4.3.4), variety and polish plus the
 two kit fixes (§4.3.5). Next: the final evals, only when the user asks (method in the report's §7). Part 5
 (platform) only if the user plans a release.
 

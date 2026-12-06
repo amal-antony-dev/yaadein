@@ -11,7 +11,7 @@ def test_a_newer_stable_version_supersedes_the_old_one():
     assert not kit.superseded("kit:prop/snack_packet@1")               # @2 is only a candidate
     refs = [c.ref for c in M.find_kit_candidates("env")]
     assert "kit:env/train_interior@2" in refs and "kit:env/train_interior@1" not in refs
-    assert kit.catalogue()["kit:env/train_interior@1"].status == "stable"   # still there for gifts that pinned it
+    assert kit.catalogue()["kit:env/train_interior@1"].status == "deprecated"   # retired, still there for pinned gifts
 
 
 def test_the_train_window_glass_is_a_point_from_version_2():

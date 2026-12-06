@@ -57,7 +57,7 @@ async def test_the_package_step_stores_a_publish_ready_folder(scripted, fake_pla
     assert json.loads((folder / "report.json").read_text())["screenshots"] == ["builds/1/screens/phone-scene1.png"]
     assert (folder / "player" / "index.html").exists() and not (folder / "player" / "assets" / "app.js.map").exists()
     used = {r["ref"] for r in await database.fetch("SELECT ref FROM kit_uses WHERE build_id = $1", scripted.build_id)}
-    assert {"kit:env/train_interior@1", "kit:prop/snack_packet@1", "kit:text/letter@1"} <= used
+    assert {"kit:env/train_interior@2", "kit:prop/snack_packet@1", "kit:text/letter@1"} <= used
     await PK.step(scripted)                                               # packaging again never counts twice
     assert await database.fetchval("SELECT count(*) FROM kit_uses WHERE build_id = $1", scripted.build_id) == len(used)
 

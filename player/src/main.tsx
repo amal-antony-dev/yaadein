@@ -11,6 +11,7 @@ import { localMedia } from "./runtime/photos";
 import { Player } from "./runtime/Player";
 import { detectQuality, webglAvailable } from "./runtime/quality";
 import type { Manifest, Script } from "./runtime/types";
+import "./runtime/fonts/fonts.css";
 import "./styles.css";
 
 (window as any).__yaadein = { events: [] as string[], scene: null as string | null, ready: false, locked: false,

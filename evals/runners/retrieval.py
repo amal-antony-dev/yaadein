@@ -23,7 +23,7 @@ from yaadein.builder.match import KIND, elements  # noqa: E402
 from yaadein.core.db import pool as db  # noqa: E402
 
 HAND = [
-    ("the inside of an old passenger train at night, rain streaking the window", "env", "kit:env/train_interior@1"),
+    ("the inside of an old passenger train at night, rain streaking the window", "env", "kit:env/train_interior@2"),
     ("a calm hallway in a hospital with a long bench along the wall", "env", "kit:env/quiet_corridor@1"),
     ("a small city balcony with potted plants and two chairs", "env", "kit:env/balcony@1"),
     ("standing at the edge of a sea cliff watching the sunset", "env", "kit:env/cliff_viewpoint@1"),
@@ -32,7 +32,7 @@ HAND = [
     ("two steel tumblers of south indian filter coffee", "prop", "kit:prop/coffee_tumblers@1"),
     ("fireflies blinking softly in the night air", "fx", "kit:fx/fireflies@1"),
     ("dust floating in a beam of light", "fx", "kit:fx/dust_motes@1"),
-    ("flower petals drifting down slowly", "fx", "kit:fx/petals@1"),
+    ("flower petals drifting down slowly", "fx", "kit:fx/petals@2"),
     ("a warm glow slowly growing around something", "fx", "kit:fx/glow_grow@1"),
 ]
 

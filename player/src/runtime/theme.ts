@@ -23,9 +23,16 @@ export function look(theme: Theme): Look {
 }
 
 export const FONTS: Record<Theme["font"], string> = {
-  serif_soft: `Georgia, "Iowan Old Style", "Palatino Linotype", serif`,
-  sans_clean: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`,
-  handwritten: `"Segoe Print", "Bradley Hand", "Comic Neue", cursive`,
-  rounded: `"Nunito", "Varela Round", system-ui, sans-serif`,
+  serif_soft: `"Yaadein Lora", Georgia, "Iowan Old Style", serif`,          // bundled: fonts/fonts.css
+  sans_clean: `"Yaadein Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`,
+  handwritten: `"Yaadein Caveat", "Segoe Print", "Bradley Hand", cursive`,     // kit:text/handwritten
+  rounded: `"Yaadein Nunito", "Varela Round", system-ui, sans-serif`,
 };
 export const HANDWRITTEN = FONTS.handwritten;
+
+/** Credits for the bundled theme fonts (the ending screen lists the one a gift uses). */
+export const FONT_CREDITS: Partial<Record<Theme["font"], { what: string; author: string; licence: string; source: string; via: string | null }>> = {
+  serif_soft: { what: "Lora", author: "The Lora Project Authors", licence: "SIL Open Font License 1.1", source: "https://github.com/cyrealtype/Lora-Cyrillic", via: "Fontsource" },
+  rounded: { what: "Nunito", author: "The Nunito Project Authors", licence: "SIL Open Font License 1.1", source: "https://github.com/googlefonts/nunito", via: "Fontsource" },
+  sans_clean: { what: "Inter", author: "The Inter Project Authors", licence: "SIL Open Font License 1.1", source: "https://github.com/rsms/inter", via: "Fontsource" },
+};

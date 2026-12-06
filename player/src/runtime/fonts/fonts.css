@@ -1,0 +1,10 @@
+/* The theme fonts (theme.ts FONTS), bundled so a gift looks the same on every device: Lora (serif_soft), Nunito
+   (rounded), Inter (sans_clean); handwritten is Caveat, in kit:text/handwritten. Latin subsets, 400 and italic, from
+   Fontsource 5.3.1 (npm), SIL Open Font License 1.1 (OFL.txt in each folder). A browser downloads a file only when a
+   text uses it. */
+@font-face { font-family: "Yaadein Lora"; src: url("./lora/lora-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Yaadein Lora"; src: url("./lora/lora-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Yaadein Nunito"; src: url("./nunito/nunito-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Yaadein Nunito"; src: url("./nunito/nunito-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Yaadein Inter"; src: url("./inter/inter-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Yaadein Inter"; src: url("./inter/inter-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }

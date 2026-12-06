@@ -114,7 +114,7 @@ async def matched(database):
     ctx.state.scenes = []
     for i, s in enumerate(d.scenes):
         ctx.state.scenes.append(SceneState(index=i, design=s.model_dump(), matches=[
-            {"element": f"place_{i}", "verdict": "fits", "component": "kit:env/train_interior@1", "params": {"time": "night"}},
+            {"element": f"place_{i}", "verdict": "fits", "component": "kit:env/train_interior@2", "params": {"time": "night"}},
             {"element": f"object_{i}", "verdict": "no", "build": "paper_packet"},
             {"element": f"table_{i}", "verdict": "part_of_setting"},
             {"element": f"glow_{i}", "verdict": "fits", "component": "kit:fx/glow_grow@1", "params": {}},
@@ -127,7 +127,7 @@ async def matched(database):
 
 def test_required_components_come_from_matches_and_built_briefs(matched):
     needs = S.required(matched.state.scenes[0], matched.state.components)
-    assert needs == {"place_0": ("kit:env/train_interior@1", {"time": "night"}),
+    assert needs == {"place_0": ("kit:env/train_interior@2", {"time": "night"}),
                      "object_0": ("kit:prop/snack_packet@1", None),
                      "glow_0": ("kit:fx/glow_grow@1", {}), "camera": ("kit:cam/dolly@1", {})}
     matched.state.components["paper_packet"].status = "by_hand"
@@ -144,7 +144,7 @@ def scene_answer(i: int, last: bool) -> dict:
             {"at": f"tap:object_{i}", "do": "effect", "use": "kit:fx/glow_grow@1", "target": f"object_{i}"},
             *[{"at": f"tap:object_{i}", "do": "show", "text": t, "style": "kit:text/caption@1", "on": "screen.bottom"} for t in lines],
             {"at": f"tap:object_{i}", "do": "allow_continue"}]
-    return {"environment": {"use": "kit:env/train_interior@1", "params": [{"name": "time", "value": "night"}]},
+    return {"environment": {"use": "kit:env/train_interior@2", "params": [{"name": "time", "value": "night"}]},
             "props": [{"id": f"object_{i}", "use": "kit:prop/snack_packet@1", "at": "seat_left.table", "params": []}],
             "timeline": cues, **({} if last else {"next": {"use": "kit:transition/fade@1", "params": []}})}
 

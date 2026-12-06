@@ -2,6 +2,7 @@
 // assets.json files. Poly Pizza models are named as provided by Poly Pizza, with a link (their API terms).
 import { useState } from "react";
 import { credits as allCredits } from "../kit/registry.generated";
+import { FONT_CREDITS } from "./theme";
 import type { Credit, Script } from "./types";
 
 export function usedRefs(script: Script): string[] {
@@ -20,7 +21,9 @@ export function usedRefs(script: Script): string[] {
 
 export function creditsFor(script: Script): Credit[] {
   const seen = new Set<string>();
-  return usedRefs(script).flatMap((r) => allCredits[r] ?? []).filter((c) => !seen.has(c.source) && !!seen.add(c.source));
+  const font = FONT_CREDITS[script.theme.font];
+  return [...usedRefs(script).flatMap((r) => allCredits[r] ?? []), ...(font ? [font] : [])]
+    .filter((c) => !seen.has(c.source) && !!seen.add(c.source));
 }
 
 export function Credits({ script }: { script: Script }) {

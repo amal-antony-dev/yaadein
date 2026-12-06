@@ -153,7 +153,7 @@ async def test_variety_warns_when_a_gift_reuses_nearly_the_same_kit(written, dat
     other = await database.fetchval(                              # an earlier, finished gift's build
         "INSERT INTO builds (gift_id, concept_id, status, step, state) VALUES ($1, $2, 'ready', 'preview', '{}') "
         "RETURNING id", written.state.gift_id, written.state.concept_id)
-    refs = {"kit:env/train_interior@1", "kit:prop/snack_packet@1", "kit:text/letter@1"}
+    refs = {"kit:env/train_interior@2", "kit:prop/snack_packet@1", "kit:text/letter@1"}
     await database.execute(Q.record_kit_uses, other, sorted(refs))
     assert [f.rule for f in await inspector.variety(written.build_id, refs)] == ["similar_gift"]
     assert await inspector.variety(written.build_id, {"kit:env/balcony@1"}) == []

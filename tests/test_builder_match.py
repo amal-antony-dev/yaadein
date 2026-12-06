@@ -27,7 +27,7 @@ def brief(name="snack_box", what="A small paper snack packet that tears open at 
 
 def verdicts(**override) -> dict:
     v = {
-        "place_0": {"element": "place_0", "verdict": "fits", "component": "kit:env/train_interior@1",
+        "place_0": {"element": "place_0", "verdict": "fits", "component": "kit:env/train_interior@2",
                     "params": {"time": "night", "rain_on_window": True}},
         "object_0": {"element": "object_0", "verdict": "fits", "component": "kit:prop/snack_packet@1",
                      "params": {"label": "murukku"}},
@@ -186,7 +186,7 @@ async def test_marking_a_hand_built_component_done_then_resuming(designed, capsy
 
 
 def test_environment_cards_say_what_the_place_shows():
-    c = M.card(M.kit.catalogue()["kit:env/train_interior@1"])
+    c = M.card(M.kit.catalogue()["kit:env/train_interior@2"])
     assert any("seats" in s for s in c["shows"])
 
 

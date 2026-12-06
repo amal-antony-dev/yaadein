@@ -136,9 +136,9 @@ async def test_an_approved_component_brings_its_models_and_credits(kitdir, datab
 
 async def test_pruning_proposes_and_deprecating_retires(kitdir, database):
     await database.execute("UPDATE kit_components SET shown = 25, chosen = 0 WHERE ref = 'kit:prop/desk_lamp@1'")
-    await database.execute("UPDATE kit_components SET contradicted = 4, verified_uses = 1 WHERE ref = 'kit:fx/petals@1'")
+    await database.execute("UPDATE kit_components SET contradicted = 4, verified_uses = 1 WHERE ref = 'kit:fx/petals@2'")
     proposed = dict(await C.prune_candidates())
-    assert "never chosen" in proposed["kit:prop/desk_lamp@1"] and "contradicted 4" in proposed["kit:fx/petals@1"]
+    assert "never chosen" in proposed["kit:prop/desk_lamp@1"] and "contradicted 4" in proposed["kit:fx/petals@2"]
     await C.deprecate("kit:prop/desk_lamp@1", models=FakeModels())
     assert kit.catalogue()["kit:prop/desk_lamp@1"].status == "deprecated"
     ix = await R.index(FakeModels())

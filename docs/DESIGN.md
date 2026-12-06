@@ -416,9 +416,11 @@ laid over the picture (CSS, under the texts).
   (`style_not_applied`) and warns when an outlined look drew no outlines. A browser test plays the photo gift in all
   five looks (screenshots in `var/screens/styles/`).
 - Texts follow a little: paper-cut captions sit on a paper label; the letter's paper changes with the look.
-- **Limits:** watercolour is a painted impression (no paint bleeding); fonts are still system fonts plus the bundled
-  Caveat, so "serif_soft" or "rounded" vary by device. Bundling two or three more open-licence fonts would fix that
-  (a download, so it needs a yes).
+- **Fonts are bundled** (2026-12-06), so a gift looks the same on every device: Lora (`serif_soft`), Nunito
+  (`rounded`), Inter (`sans_clean`) in `player/src/runtime/fonts/` (Latin, regular and italic, ~20 KB each, from
+  Fontsource 5.3.1, SIL OFL 1.1, licences beside them), and Caveat (`handwritten`, kit:text/handwritten). A file
+  downloads only when a gift uses that font; the ending's credits name it.
+- **Limits:** watercolour is a painted impression (no paint bleeding).
 
 #### 4.3.5 Variety and polish (built, M5 slice 4: 2026-12-06)
 - **Variety across gifts** (`builder/variety.py`): the Director's design prompt shows how the last 6 finished gifts
@@ -436,7 +438,8 @@ laid over the picture (CSS, under the texts).
 - **Ending:** "Watch again" under the letter starts from the first scene.
 - **Kit versions:** a newer *stable* version supersedes the old one for new gifts (search index, the matcher's
   fallback list, the script's text and transition lists: `kit.current`); gifts that pinned the old one keep it. A
-  newer candidate supersedes nothing. The curator's pruning already proposes deprecating superseded versions.
+  newer candidate supersedes nothing. The curator's pruning proposes deprecating superseded versions;
+  `train_interior@1` and `petals@1` were deprecated on 2026-12-06 (gifts that pinned them keep them).
 - **Kit fixes:** `env/train_interior@2` (the window glass is a point, for a text or rain; a prop placed on it was never
   visible) and `fx/petals@2` (on a phone, @1 left about ten tiny petals in a wide box, mostly outside the narrow
   upright view; @2 fits the box to the view and keeps a floor of slightly larger petals, still one draw call). The

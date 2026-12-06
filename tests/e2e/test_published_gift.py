@@ -27,7 +27,10 @@ pytestmark = pytest.mark.skipif(not (PLAYER / "node_modules").exists(), reason="
 def api(tmp_path_factory):
     storage = tmp_path_factory.mktemp("storage")
     asyncio.run(_ensure_database())
-    env = {**os.environ, "DATABASE_URL": TEST_DSN, "STORAGE_DIR": str(storage)}
+    # no real model from a test server: the edit's safety check called Groq here (with .env's key) and a slow reply
+    # outran the test's wait, so this test failed now and then; the check itself is unit-tested (fake model)
+    env = {**os.environ, "DATABASE_URL": TEST_DSN, "STORAGE_DIR": str(storage), "SAFETY_CHECK": "false",
+           "PHOTO_SUGGESTIONS": "false"}
     server = subprocess.Popen([sys.executable, "-m", "uvicorn", "yaadein.api.main:app", "--port", str(PORT)], cwd=ROOT,
                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

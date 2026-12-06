@@ -92,7 +92,7 @@ def test_broken_environments_are_named(tmp_path, dist, ref, rule):
     assert [f.rule for f in _run(tmp_path, dist, ref, "env", "place", anchors=ENV_ANCHORS).findings] == [rule]
 
 
-@pytest.mark.parametrize("ref", ["kit:fx/fireflies@1", "kit:fx/glow_grow@1", "kit:fx/petals@1", "kit:fx/petals@2", "kit:fx/dust_motes@1"])
+@pytest.mark.parametrize("ref", ["kit:fx/fireflies@1", "kit:fx/glow_grow@1", "kit:fx/petals@2", "kit:fx/dust_motes@1"])
 def test_kit_effects_pass(tmp_path, dist, ref):
     r = _run(tmp_path, dist, ref, "fx", "effect")
     assert r.findings == [], r.findings
